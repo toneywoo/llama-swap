@@ -1,0 +1,49 @@
+# llama-swap 文档中文译本：索引与约定
+
+本目录（`docs-cn/`）是仓库文档（根 README 与 `docs/`）的中文翻译镜像，供中文读者快速上手与查阅。
+译文基线：fork `toneywoo/llama-swap` 分支 `cn`，上游基线 commit `a0fe8ed`（跟踪 mostlygeek/llama-swap，2026-12-12）。
+
+## 组织约定
+
+- **镜像树**：与 basalt/Strata 译本不同，llama-swap 同时有根 README 与 `docs/README.md`，
+  按"docs/ 内容映射到 docs-cn/ 根"的旧约定会撞名，因此本译本镜像**仓库根**的文档树：
+  `README.md` ↔ `docs-cn/README.md`，`docs/<路径>` ↔ `docs-cn/docs/<路径>`
+  （`docs/kb/guides/routing/x.md` ↔ `docs-cn/docs/kb/guides/routing/x.md`），导航可预期，互链好改写。
+- **原文不动**：`docs/` 与根 README 保持上游原样。译文只增不改原文，将来 `cn` 分支合并上游时冲突面最小
+  （上游永远不碰 `docs-cn/`）。
+- **每篇译文头部**带一行元信息：原文路径、基线 commit、翻译日期，便于上游前进后判断是否过期。
+  例外：带 YAML frontmatter 的 kb 文章，frontmatter 保持在文件最顶（否则渲染与索引都会坏），
+  元信息行放在 frontmatter 之后、正文标题之前。
+- **互链规则**：文内链接若目标已有中文译本则指向译本（镜像树内的相对路径），否则指回原文英文版
+  （`../docs/<file>.md` 或 `../../docs/...`，按层级）；锚点随译文标题改写。
+- **图片资源不镜像**：`docs/assets/` 等二进制资源留在原处，译文里的引用加 `../` 前缀指回仓库原路径。
+- **保留英文**：代码标识符、flag、配置键（`concurrencyLimit`、`evict_cost`）、文件名、产品名
+  （llama-swap、llama-server、llama.cpp、vLLM、ComfyUI、Docker、Playground）、格式名（GGUF、Q4_K_M）、
+  路由器引擎名（group、matrix、capacity）与策略名（warm、pin、spillover、fit）不译；
+  术语对照见 `glossary.md`，全书统一。
+- **YAML frontmatter**：kb 文章的 frontmatter 中 `title`、`summary` 的值译出，
+  `tags`、`config_keys`、`category`、`updated` 保持原样（它们供上游索引与测试使用）。
+
+## 批次与进度
+
+| 批次 | 范围 | 规模 | 状态 |
+| --- | --- | --- | --- |
+| 第一批（入口 + 核心运维） | README、docs/README、docs/kb/README、kb/guides/configuration（2 篇）、kb/guides/routing（3 篇）、kb/guides/model-runtime（5 篇） | 13 篇 / 约 80KB | **完成**（2026-12-12，另有 INDEX.md 与 glossary.md） |
+| 第二批（接入与集成） | kb/guides/connectivity（5 篇）、kb/guides/api-integration（6 篇） | 11 篇 | 未开始 |
+| 第三批（运维与周边） | kb/guides/operations（8 篇）、kb/guides/tools（6 篇）、kb/guides/upstreams（2 篇）、kb/examples（2 篇） | 18 篇 | 未开始 |
+| ~~不翻~~ | docs/development/*（7 篇，开发者文档）、changelog-rules.md、docs-agent-prompt.md（元文档） | — | 跳过 |
+
+## 翻译约定
+
+- 语气：技术文档直译为主，不添油加醋；原文的警告/提醒句式（`> [!TIP]`、`> [!NOTE]`、加粗的"必须/绝不"）保留强调语气。
+- 长句可拆分为中文短句，但不得增删技术事实。
+- 表格、代码块、命令行示例保留命令原文，仅译表头、说明文字与代码块内注释。
+- GitHub .alerts 语法（`> [!TIP]` 等）原样保留。
+
+## 同步约定
+
+- 本地克隆为浅克隆（`--depth 1 --filter=blob:none --sparse`，只检出 `docs/**/*.md`、根 README 与 `docs-cn/`），
+  直连 GitHub 大包会被掐断，拉取大内容时注意走代理或分批。
+- 同步用**移植法**：拉最新 main → 把 `docs-cn/` 整目录恢复到新基线 → 对照上游 docs/ 改动
+  重译受影响篇目、更新各篇头注基线。浅历史不做 merge（找不到公共祖先）。
+- 上游文档流动快（单人维护、docs 由 agent 辅助撰写），每次同步后按 INDEX 批次表核对进度。
