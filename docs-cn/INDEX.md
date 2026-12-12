@@ -29,7 +29,7 @@
 | 批次 | 范围 | 规模 | 状态 |
 | --- | --- | --- | --- |
 | 第一批（入口 + 核心运维） | README、docs/README、docs/kb/README、kb/guides/configuration（2 篇）、kb/guides/routing（3 篇）、kb/guides/model-runtime（5 篇） | 13 篇 / 约 80KB | **完成**（2026-12-12，另有 INDEX.md 与 glossary.md） |
-| 第二批（接入与集成） | kb/guides/connectivity（5 篇）、kb/guides/api-integration（6 篇） | 11 篇 | 未开始 |
+| 第二批（接入与集成） | kb/guides/connectivity（5 篇）、kb/guides/api-integration（6 篇） | 11 篇 | **完成**（2026-12-12） |
 | 第三批（运维与周边） | kb/guides/operations（8 篇）、kb/guides/tools（6 篇）、kb/guides/upstreams（2 篇）、kb/examples（2 篇） | 18 篇 | 未开始 |
 | ~~不翻~~ | docs/development/*（7 篇，开发者文档）、changelog-rules.md、docs-agent-prompt.md（元文档） | — | 跳过 |
 

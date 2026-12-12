@@ -28,6 +28,7 @@
 | alias | 别名 | `aliases` |
 | router / routing | 路由器 / 路由 | |
 | peer model | 对等模型 | 远端机器上的模型，全限定名 `peer/model` |
+| peer（配置块 `peers`、对端主机） | 对等节点 | 首次出现时加注英文 peer |
 | evict / eviction / evicted | 逐出 / 逐出 | `evict_cost`（配置键）= 逐出成本 |
 | capacity pool | 容量池 | `capacity.pools` |
 | unload | 卸载 | 释放显存/停进程；`unloadTimeout` 配置键保留 |

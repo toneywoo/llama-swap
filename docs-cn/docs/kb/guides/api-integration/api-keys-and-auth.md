@@ -1,0 +1,209 @@
+---
+title: API key、访问控制，以及把秘密挡在配置之外
+summary: 用 apiKeys 或 auth hook 链要求 API key，用 authFile 把 key 限制到模型与端点，把 key 存成哈希，把秘密放进 env 宏。
+category: guides
+tags: [security, api-keys, auth, authfile, grants, roles, secrets, env, rate-limit, users, permissions, access-control, hash, sha256]
+config_keys: [apiKeys, auth, macros, peers.*.apiKey, models.*.env]
+updated: 2026-12-11
+---
+
+> 译自 [docs/kb/guides/api-integration/api-keys-and-auth.md](../../../../../docs/kb/guides/api-integration/api-keys-and-auth.md)｜基线 commit `a0fe8ed`｜2026-12-12 译｜[索引与约定](../../../../INDEX.md)
+
+# API key，以及把秘密挡在配置之外
+
+## 要求一个 key
+
+默认情况下 llama-swap 允许不带凭据的请求。要为 API 请求要求 key，加上 `apiKeys`：
+
+```yaml
+apiKeys:
+  - "sk-hunter2"
+```
+
+API 客户端可以把它作为 `Authorization: Bearer <key>`、`x-api-key: <key>`，或 HTTP Basic 里的密码来出示。
+
+打开 `/ui/`，在登录表单里输入你的 API key。你的密码管理器可以把 key 当密码填写。浏览器保存一个加密的会话 cookie。llama-swap 在每个请求上对照当前配置检查这个 key。如果 key 被移除或服务器重启，就要重新登录。UI 可以在认证之前加载它的登录页与静态资产。如果登录提示尝试次数太多，稍等一下再试。
+
+生成一个真的：
+
+```console
+$ printf "sk-%s\n" "$(head -c 48 /dev/urandom | base64)"
+```
+
+允许多个 key，这就是不停机轮换的办法：加新 key，把客户端挪过去，移除旧的。
+
+`apiKeys` 里的每个 key 都有全部访问权。要把一个 key 限制到一些模型，或把它挡在网页界面之外，用 [`authFile`](#有限访问权限的键authfile)。llama-swap 没有按 key 的速率限制，也没有用户账户；需要那些时，在它前面放一个反向代理或 API 网关。
+
+**`apiKeys` 不是防火墙的替代品。**llama-swap 会在你的机器上启动进程。不要只凭一个 bearer token 就把它暴露到互联网上。
+
+## auth 链
+
+`auth` 是 `apiKeys` 的长形式。它是一个有序的 hook 列表。llama-swap 按顺序运行它们，直到有一个允许这个请求。如果都没有，请求得到 `401`。
+
+```yaml
+auth:
+  - use: apiKeys
+    settings:
+      keys: ["${env.LLAMA_SWAP_KEY}"]
+```
+
+这些 hook：
+
+- `apiKeys`：允许 key 在 `settings.keys` 里的请求，带全部访问权。
+- `authFile`：允许 key 在一个独立 YAML 文件里的请求，带那个 key 的 grants。见下文。
+- `allow`：允许每个请求，带全部访问权。它必须是最后一个 hook。只设它一个与干脆不设 auth 相同。
+
+顶层的 `apiKeys: [...]` 与带一个 `apiKeys` hook 的 `auth` 列表含义完全相同。你不能两个都设：配置加载会以 `apiKeys and auth cannot both be set` 失败。两个都不设时，每个请求都被允许。
+
+用 `-config-dir` 时，多个文件的 `auth` 列表按文件名顺序拼接。所以早文件里的 `allow` 后面跟着晚文件里的 hook 会以 `must be the last hook` 失败。
+
+设 `logLevel: debug` 可以看到每个请求是被哪个 hook 允许、拒绝或放行的，以及用到的 `authFile` key 的名字。被拒的请求以 info 级别记日志。
+
+被拒的 key 继续走到下一个 hook。**不要把 `allow` 放在 `apiKeys` 或 `authFile` 后面**：那样一个错的或已吊销的 key 就会得到全部访问权。
+
+## 有限访问权限的键：authFile
+
+`authFile` 从一个独立的文件读 key。每个 key 得到一些 grants，说明它可以做什么。文件变化时会被重读，所以你可以增、删 key 而不重载配置，正在跑的模型继续跑。
+
+```yaml
+# config.yaml
+auth:
+  - use: authFile
+    settings:
+      path: /etc/llama-swap/auth.yaml   # 必须是绝对路径
+  - use: apiKeys                         # 可选：文件坏掉时它仍然管用
+    settings:
+      keys: ["${env.ADMIN_KEY}"]
+```
+
+```yaml
+# /etc/llama-swap/auth.yaml
+roles:
+  - name: chat
+    grants:
+      - inference
+      - model: "qwen**"
+  - name: admin
+    grants:
+      - root
+
+keys:
+  - name: laptop
+    # key sk-laptop-... 的哈希，见下文"哈希化的 key"
+    key: sha256:e1cdd657f6ab8a651e522c5c778af8b584b32f3a4bebd49bdec10d7f5fbc0ee9
+    roles: [chat]
+  - name: assistant
+    key: sk-assistant-...
+    roles: [chat]
+    grants:
+      - model: "openrouter/deepseek-*"
+  - name: ops
+    key: sk-ops-...
+    roles: [admin]
+```
+
+一个 key 的 grants 是它自己的 `grants` 加上 `roles` 里每个角色的 grants。grants 只做加法：一个 key 永远不会比它的角色少权限。
+
+| Grant | 允许什么 |
+|---|---|
+| `root` | 一切 |
+| `inference` | 模型端点（`/v1/chat/completions`、`/v1/embeddings`……）与 `/v1/models` |
+| `model: <pattern>` | 经 `inference` 或 `upstream` 使用这个模式匹配的模型 |
+| `upstream` | `/upstream/<model>/`、`/comfyui/` 与 `/audiocpp/` |
+| `operator` | 网页界面、`/api/*`、`/logs`、`/metrics`、`/running` 与 `/unload`，对所有模型 |
+
+- 没有 `model` grant 时，`inference` 与 `upstream` 什么都不做。`/v1/models` 只列出这个 key 的 `model` grants 匹配的模型。
+- 在 `model` 模式里，`*` 在一个以 `/` 分隔的段内匹配，`**` 跨段匹配。它在别名、selector 与 profile 应用之后对照模型的真实 ID 检查。对等模型按 `<peer>/<model>` 检查。`qwen*` 匹配 `qwen-7b` 但不匹配 `gpu-box/qwen-7b`。
+- 登录网页界面需要 `operator`。登录表单以 "Access denied" 拒绝其他 key。
+- 网页界面里的 Playground 需要 `operator`、`inference` 与一个 `model` grant。
+- 每个 `name` 都是必填的、在其列表内唯一，且可以用字母、数字、`.`、`_` 与 `-`。日志显示 key 的名字，绝不是 key 本身。
+- `key` 是客户端发送的原样的 key，或[它的哈希](#哈希化的-key)。`${env.*}` 不展开。包含 `:` 的 key 写成 `plain:<key>`，例如 `abc:def` 写成 `plain:abc:def`。
+- 让这个文件只有 llama-swap 可读，比如 `chmod 600`。即便用哈希，它也说明了存在哪些 key、每个能做什么。
+
+### 哈希化的 key
+
+`key` 接受 `sha256:` 加 key 的 SHA-256 十六进制串来代替 key 本身，于是文件里不存 key。客户端仍发送 key 本身。
+
+```sh
+KEY="sk-$(head -c 48 /dev/urandom | base64)"    # 这个交给客户端
+printf %s "$KEY" | openssl dgst -sha256 -r | sed 's/^/sha256:/; s/ .*//'
+```
+
+第二行打印 `key` 的值。会出的错：
+
+- **用 `printf %s`，别用 `echo`。**`echo` 会加一个换行，于是哈希对应的是另一个 key，真 key 被以 401 拒绝。
+- **生成 key，别自己挑。**哈希只藏得住猜不到的 key：能读到文件的人可以不联系 llama-swap 就拿猜测去对它验。
+- **哈希一个未设置的 `$KEY`**得到的是空 key 的哈希，或者用 `echo` 时是一个单独换行的哈希。两者都让文件无效。
+- **保留 `sha256:` 前缀。**没有它，哈希会被当作普通 key：真 key 被拒绝，而哈希自己成了一个能用的 key。
+
+文件变化时：
+
+- **启动时**，文件缺失或无效是错误，llama-swap 不启动。
+- **运行中**，变化在大约 2 秒内被拾取。如果新文件缺失或无效，会记一条警告，并且**其中的每个 key 都被拒绝**，直到它被修好。警告给出行号而不是文本，所以放错位置的 key 不会进入日志。上一份好的 key 不被保留，所以你刚移除的 key 不能继续管用。`authFile` 之后的 hook，比如上面的 `apiKeys`，仍然运行。
+
+以下任何一条都让文件无效：未知的字段或 grant；没有名字的 key 或角色；重复的名字或 key（key 与它的哈希之间也算）；`key` 的第一个 `:` 之前的部分不是 `sha256` 或 `plain`；`sha256:` key 不是 64 个十六进制数字、或是空 key 的哈希；没有 grants 的角色；`grants` 与 `roles` 都给不出任何 grant 的 key；或者不存在的角色名。`keys: []` 是有效的，且不放任何 key 进来。
+
+这些错误的意思：
+
+- `401 unauthorized`：key 不在文件里，或文件无效。去日志里找那条警告。
+- `403 forbidden: inference not granted`（或 `upstream`、`operator`）：key 有效但缺那个 grant。
+- `403 forbidden: model not allowed: <id>`：没有 `model` grant 匹配 `<id>`。对对等模型，模式必须包含对等节点的名字。
+
+## Basic auth 在跨站请求上被拒绝
+
+浏览器可能自动把缓存的 HTTP Basic 凭据附到请求上。llama-swap 拒绝这类请求：浏览器 fetch 元数据把它标为跨源的；或者在没有 fetch 元数据的浏览器发来的非 GET 请求上，`Origin` 主机与 `Host` 不同。
+
+Bearer 与 `x-api-key` 凭据不受影响，非浏览器客户端也不受影响。如果另一个源上的浏览器应用拿到那个 403，让它改发 `Authorization: Bearer <key>`，别依赖浏览器的 Basic 登录。
+
+## 把 key 挡在文件之外
+
+用 env 宏，让配置文件本身可以放心提交：
+
+```yaml
+apiKeys:
+  - "${env.LLAMA_SWAP_KEY}"
+  - "${env.LLAMA_SWAP_KEY_ROTATE}"
+```
+
+`${env.VAR}` 在其他一切之前被替换。**如果变量没有设置，配置加载会以错误失败**——这正是你想要的。一个拼写错误变成一次启动失败，而不是一个带着空 key 列表运行的实例。
+
+任何出现秘密的地方都一样：
+
+```yaml
+peers:
+  openrouter:
+    proxy: https://openrouter.ai/api
+    apiKey: ${env.OPENROUTER_API_KEY}
+    models: [z-ai/glm-4.7, moonshotai/kimi-k2-0905]
+
+models:
+  hf-model:
+    env:
+      - "HF_TOKEN=${env.HF_TOKEN}"
+    cmd: llama-server --port ${PORT} -hf some/repo
+```
+
+## 对等节点的 key 怎么被使用
+
+`peers.*.apiKey` 被注入到发往那个对等节点的出站请求里，作为 **`Authorization: Bearer <key>` 与 `x-api-key: <key>` 两者**。留空就不加 key。它接受宏，所以用 `${env.*}`。
+
+这是 llama-swap 出示*给*对等节点的 key。它与客户端出示*给* llama-swap 的 `apiKeys` 无关。
+
+## 你的配置文件里最终有什么
+
+值得留意，因为配置文件常被贴进 issue 与聊天：
+
+- `apiKeys` — 明文 key，除非你用了 env 宏
+- `peers.*.apiKey` — 明文对等节点 key，同上
+- `models.*.env` — 明文 `NAME=value` 对
+- `models.*.cmd` / `cmdStop` — 完整命令行，里面常带 `--api-key` flag 与绝对路径
+- `macros` — **在** env 替换已经跑过**之后**
+
+最后一个是反直觉的：像 `llama: "llama-server --api-key ${env.KEY}"` 这样的宏，在配置加载后就已经存着解析出来的秘密。
+
+分享配置之前，把这些剥掉。用打码而不是删除，这样问题的形状还在。
+
+## 相关
+
+- `reference/config/apiKeys`、`reference/config/peers`
+- `guides/configuration/macros` — env 宏怎么解析

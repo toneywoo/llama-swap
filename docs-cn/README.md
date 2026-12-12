@@ -316,7 +316,7 @@ models:
 
 你也可以直接问。**Help** 页（在侧边栏）是一个 agent，它调用 llama-swap 自己的文档工具，用 `config.example.yaml` 与知识库的真实文本回答你关于配置的问题，完全在本地模型上运行。在 **Help** 页挑一个有工具能力的模型然后随便问——如果模型回答时不调用任何东西，见[为模型写 cmd](docs/kb/guides/model-runtime/writing-cmd.md)（较旧的 llama-server 构建需要显式加上 `--jinja`）。
 
-同样的工具作为 MCP 端点在 `/api/mcp` 提供服务，所以任何 MCP 客户端也能问你的配置。见[连接 MCP 客户端](../docs/kb/guides/api-integration/mcp-endpoint.md)。
+同样的工具作为 MCP 端点在 `/api/mcp` 提供服务，所以任何 MCP 客户端也能问你的配置。见[连接 MCP 客户端](docs/kb/guides/api-integration/mcp-endpoint.md)。
 
 ## llama-swap 是怎么工作的？
 
