@@ -2,6 +2,7 @@
 
 本目录（`docs-cn/`）是仓库文档（根 README 与 `docs/`）的中文翻译镜像，供中文读者快速上手与查阅。
 译文基线：fork `toneywoo/llama-swap` 分支 `cn`，上游基线 commit `a0fe8ed`（跟踪 mostlygeek/llama-swap，2026-12-12）。
+2026-12-13 已随上游 main 同步至 `55665a2`（4 个提交；文档改动仅 kb `client-compatibility-and-loading-feedback.md`——#1454 别名唯一性规则收紧，对应译文已重译、头注注明新基线；`development/upstream-compat.md`（#1400）属跳过清单，kubeswap chart README（#1455）不在镜像范围）。未重译篇目的内容与 `a0fe8ed` 一致，头注基线保留原值。
 
 ## 组织约定
 

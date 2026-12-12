@@ -4,10 +4,10 @@ summary: 让客户端发现模型、并把加载中的应答当作回事，而�
 category: guides
 tags: [clients, loading, models, api]
 config_keys: [includeAliasesInList, sendLoadingState, models.*.aliases]
-updated: 2026-11-18
+updated: 2026-12-12
 ---
 
-> 译自 [docs/kb/guides/model-runtime/client-compatibility-and-loading-feedback.md](../../../../../docs/kb/guides/model-runtime/client-compatibility-and-loading-feedback.md)｜基线 commit `a0fe8ed`｜2026-12-12 译｜[索引与约定](../../../../INDEX.md)
+> 译自 [docs/kb/guides/model-runtime/client-compatibility-and-loading-feedback.md](../../../../../docs/kb/guides/model-runtime/client-compatibility-and-loading-feedback.md)｜基线 commit `55665a2`（2026-12-13 随上游 main 重译）｜2026-12-12 译｜[索引与约定](../../../../INDEX.md)
 
 # 客户端兼容性与加载反馈
 
@@ -20,7 +20,7 @@ includeAliasesInList: true
 
 这改变的是反馈，不是加载速度。把客户端超时保持得比模型的启动时间长，并使用理解所选 API 的客户端。
 
-别名必须不同于它自己的模型 ID，并在整个配置里唯一。例如：
+每个别名必须唯一，并且不能与任何本地模型 ID 相同。
 
 ```yaml
 models:
@@ -29,4 +29,4 @@ models:
     aliases: [chat]
 ```
 
-在那个同一个模型上给 `local-chat` 起别名会导致配置加载失败。删掉这个多余的别名；客户端已经可以直接用模型 ID。
+如果你再加一个名为 `chat` 的模型，配置就会加载失败。给 `local-chat` 改名或删掉它的 `chat` 别名即可。客户端永远可以直接用模型 ID。
