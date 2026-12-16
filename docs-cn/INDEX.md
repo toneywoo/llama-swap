@@ -2,7 +2,7 @@
 
 本目录（`docs-cn/`）是仓库文档（根 README 与 `docs/`）的中文翻译镜像，供中文读者快速上手与查阅。
 译文基线：fork `toneywoo/llama-swap` 分支 `cn`，上游基线 commit `a0fe8ed`（跟踪 mostlygeek/llama-swap，2026-12-12）。
-2026-12-13 已随上游 main 同步至 `55665a2`（4 个提交；文档改动仅 kb `client-compatibility-and-loading-feedback.md`——#1454 别名唯一性规则收紧，对应译文已重译、头注注明新基线；`development/upstream-compat.md`（#1400）属跳过清单，kubeswap chart README（#1455）不在镜像范围）。未重译篇目的内容与 `a0fe8ed` 一致，头注基线保留原值。2026-12-14 复核上游 docs/ 零变动；2026-12-15 随上游 main 同步至 `d9f4e83`（9 个提交；文档改动仅 development/commit-rules.md 与 development/testing.md，均属跳过清单（docs/development/* 开发者文档），无篇目需重译，头注基线保留原值）。
+2026-12-13 已随上游 main 同步至 `55665a2`（4 个提交；文档改动仅 kb `client-compatibility-and-loading-feedback.md`——#1454 别名唯一性规则收紧，对应译文已重译、头注注明新基线；`development/upstream-compat.md`（#1400）属跳过清单，kubeswap chart README（#1455）不在镜像范围）。未重译篇目的内容与 `a0fe8ed` 一致，头注基线保留原值。2026-12-14 复核上游 docs/ 零变动；2026-12-15 随上游 main 同步至 `d9f4e83`（9 个提交；文档改动仅 development/commit-rules.md 与 development/testing.md，均属跳过清单（docs/development/* 开发者文档），无篇目需重译，头注基线保留原值）。2026-12-16 随上游 main 同步至 `6aedbd6`（3 个提交；文档变动 kb 两篇已重译、头注基线更新：connectivity/remote-peers.md——每个对等节点后台抓取模型列表、普通 ID 也收到目录元数据（名字、描述、上下文长度、能力与 reasoning 等级）、发现仅由 add/remove 规则开启、refresh 作用于任何已配置对等节点；model-runtime/capabilities-and-model-listings.md——新增"宣传推理强度等级"一节（capabilities.reasoning/reasoning_efforts、自动发现来源、OpenRouter/Vercel/Anthropic/llama-swap 等客户端兼容形状、对等节点形状互补、仅列表元数据不改写请求）、能力表加 reasoning 行、frontmatter 的 summary/tags/config_keys 相应更新。changelog/v283.md、docs/config-schema.json 与 docs/config.example.yaml 不在镜像范围）。
 
 ## 组织约定
 
