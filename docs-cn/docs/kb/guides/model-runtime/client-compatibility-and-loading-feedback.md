@@ -7,7 +7,7 @@ config_keys: [includeAliasesInList, sendLoadingState, models.*.aliases]
 updated: 2026-12-12
 ---
 
-> 译自 [docs/kb/guides/model-runtime/client-compatibility-and-loading-feedback.md](../../../../../docs/kb/guides/model-runtime/client-compatibility-and-loading-feedback.md)｜基线 commit `55665a2`（2026-12-13 随上游 main 重译）｜2026-12-12 译｜[索引与约定](../../../../INDEX.md)
+> 译自 [docs/kb/guides/model-runtime/client-compatibility-and-loading-feedback.md](../../../../../docs/kb/guides/model-runtime/client-compatibility-and-loading-feedback.md)｜基线 commit `d2439962c`（2026-12-17 随上游 main 重译）｜2026-12-12 译｜[索引与约定](../../../../INDEX.md)
 
 # 客户端兼容性与加载反馈
 

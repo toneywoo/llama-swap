@@ -7,7 +7,7 @@ config_keys: [models.*.capabilities, models.*.capabilities.disableAuto, models.*
 updated: 2026-11-10
 ---
 
-> 译自 [docs/kb/guides/model-runtime/capabilities-and-model-listings.md](../../../../../docs/kb/guides/model-runtime/capabilities-and-model-listings.md)｜基线 commit `6aedbd6`（2026-12-16 随上游 main 重译）｜2026-12-12 译｜[索引与约定](../../../../INDEX.md)
+> 译自 [docs/kb/guides/model-runtime/capabilities-and-model-listings.md](../../../../../docs/kb/guides/model-runtime/capabilities-and-model-listings.md)｜基线 commit `d2439962c`（2026-12-17 随上游 main 重译）｜2026-12-12 译｜[索引与约定](../../../../INDEX.md)
 
 # 模型能力与模型列表
 

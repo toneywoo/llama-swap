@@ -7,7 +7,7 @@ config_keys: [peers, peers.*.proxy, peers.*.apiKey, peers.*.models, peers.*.cata
 updated: 2026-11-21
 ---
 
-> 译自 [docs/kb/guides/connectivity/remote-peers.md](../../../../../docs/kb/guides/connectivity/remote-peers.md)｜基线 commit `6aedbd6`（2026-12-16 随上游 main 重译）｜2026-12-12 译｜[索引与约定](../../../../INDEX.md)
+> 译自 [docs/kb/guides/connectivity/remote-peers.md](../../../../../docs/kb/guides/connectivity/remote-peers.md)｜基线 commit `d2439962c`（2026-12-17 随上游 main 重译）｜2026-12-12 译｜[索引与约定](../../../../INDEX.md)
 
 # 路由到远程对等节点
 

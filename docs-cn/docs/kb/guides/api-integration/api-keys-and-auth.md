@@ -1,13 +1,13 @@
 ---
 title: API key、访问控制，以及把秘密挡在配置之外
-summary: 用 apiKeys 或 auth hook 链要求 API key，用 authFile 把 key 限制到模型与端点，把 key 存成哈希，把秘密放进 env 宏。
+summary: 用 apiKeys 或 auth hook 链要求 API key，用 authFile grants 限制 key，把 key 存成哈希，按来源 IP 或 key 名字追加 grants。
 category: guides
-tags: [security, api-keys, auth, authfile, grants, roles, secrets, env, rate-limit, users, permissions, access-control, hash, sha256]
-config_keys: [apiKeys, auth, macros, peers.*.apiKey, models.*.env]
-updated: 2026-12-11
+tags: [security, api-keys, auth, authfile, grants, roles, grant-hooks, source-ip, lan, no-capture, secrets, env, rate-limit, users, permissions, access-control, hash, sha256]
+config_keys: [apiKeys, auth, grants, macros, peers.*.apiKey, peers.*.enablePassthroughAuth, models.*.env, models.*.disablePassthroughAuth]
+updated: 2026-12-16
 ---
 
-> 译自 [docs/kb/guides/api-integration/api-keys-and-auth.md](../../../../../docs/kb/guides/api-integration/api-keys-and-auth.md)｜基线 commit `a0fe8ed`｜2026-12-12 译｜[索引与约定](../../../../INDEX.md)
+> 译自 [docs/kb/guides/api-integration/api-keys-and-auth.md](../../../../../docs/kb/guides/api-integration/api-keys-and-auth.md)｜基线 commit `d2439962c`（2026-12-17 随上游 main 重译）｜2026-12-12 译｜[索引与约定](../../../../INDEX.md)
 
 # API key，以及把秘密挡在配置之外
 
@@ -111,6 +111,7 @@ keys:
 | `model: <pattern>` | 经 `inference` 或 `upstream` 使用这个模式匹配的模型 |
 | `upstream` | `/upstream/<model>/`、`/comfyui/` 与 `/audiocpp/` |
 | `operator` | 网页界面、`/api/*`、`/logs`、`/metrics`、`/running` 与 `/unload`，对所有模型 |
+| `allowHeaderFlag: <pattern>` | 发送这个模式匹配的 `x-llama-swap-<flag>` 头（见[grant hook](#按请求追加-grantgrants)） |
 
 - 没有 `model` grant 时，`inference` 与 `upstream` 什么都不做。`/v1/models` 只列出这个 key 的 `model` grants 匹配的模型。
 - 在 `model` 模式里，`*` 在一个以 `/` 分隔的段内匹配，`**` 跨段匹配。它在别名、selector 与 profile 应用之后对照模型的真实 ID 检查。对等模型按 `<peer>/<model>` 检查。`qwen*` 匹配 `qwen-7b` 但不匹配 `gpu-box/qwen-7b`。
@@ -148,6 +149,67 @@ printf %s "$KEY" | openssl dgst -sha256 -r | sed 's/^/sha256:/; s/ .*//'
 - `401 unauthorized`：key 不在文件里，或文件无效。去日志里找那条警告。
 - `403 forbidden: inference not granted`（或 `upstream`、`operator`）：key 有效但缺那个 grant。
 - `403 forbidden: model not allowed: <id>`：没有 `model` grant 匹配 `<id>`。对对等模型，模式必须包含对等节点的名字。
+
+## 按请求追加 grant：grants
+
+顶层 `grants` 列表根据请求自身的事实——从哪来、用了哪个 key、带了什么头——给 `auth` 已经放行的请求追加 grant。每个 hook 都会运行，每个匹配的都加上它的 `grants`。grant hook 绝不会放行 `auth` 已拒绝的请求。
+
+```yaml
+grants:
+  # the LAN may use the web UI
+  - use: sourceIP
+    settings:
+      cidrs: ["192.168.1.0/24", "fd00::/8"]
+    grants: [operator]
+
+  # CI keys may opt out of captures
+  - use: keyName
+    settings:
+      names: ["ci-*"]
+    grants:
+      - allowHeaderFlag: no-capture
+
+  # set by a trusted proxy, see the warning below
+  - use: header
+    settings:
+      name: X-Team
+      values: [research]          # omit to match any value
+    grants:
+      - model: "research/**"
+
+  # several conditions together; each rule has its own grants
+  - use: rules
+    settings:
+      rules:
+        - when: "sourceIP(10.0.0.0/8) & (keyName(ci-*) | header(X-CI, yes))"
+          grants: [inference, {model: "**"}]
+```
+
+- `sourceIP` 检查直接连接的地址。`X-Forwarded-For` 被忽略，所以在反向代理后面每个请求都来自代理的地址。
+- `keyName` 匹配放行这个请求的 `authFile` key 的名字。`*` 匹配任意一段字符。`apiKeys` 与 `allow` 不指名 key，所以永远不匹配它们的请求。
+- `header` 在头存在时匹配，或它的值与 `values` 之一完全相等时匹配。`Host` 也可以。MCP 工具展示的 config 里头的值是被隐藏的。
+- `rules` 自己没有 `grants`。每条规则里，`when` 用 `&`（与）、`|`（或）与括号组合同样的条件。参数是纯文本。参数里含 `,`、`(`、`)` 或 `"` 时用 `"..."` 括起来。没有"非"。
+- `grants` 用 `authFile` 的语法。`root` 会被拒绝。
+- `apiKeys` 与 `allow` 给的是 `root`，它已经覆盖一切 grant，所以 grant hook 对它们的请求不起作用。把它们与 `authFile` 搭配使用。
+
+**警告：客户端自己决定头。**任何能访问 llama-swap 的人都能发送 `X-Team: research`。只有当 llama-swap 前面的代理会设置或剥掉那个头时才用 `header`，并让 llama-swap 不出现在任何其他网络路径上。
+
+### Header flag
+
+请求可以用 `x-llama-swap-<flag>` 头改变 llama-swap 处理它的方式，但前提是有那个 flag 的 `allowHeaderFlag` grant。没有 grant 时，头在请求被转发给模型或对等节点之前被移除。`allowHeaderFlag: "*"` 允许所有 flag。`root` 也全部允许。
+
+| Header | 效果 |
+|---|---|
+| `x-llama-swap-no-capture: true` | 请求与响应不存为 capture |
+
+网页界面在 **Settings > Privacy > Incognito** 打开时，对推理请求发送 `x-llama-swap-no-capture`。被跳过的 capture 以 debug 级别记日志。
+
+被允许的 flag 会转发给[对等节点](../connectivity/remote-peers.md)，但每个对等节点用它自己对收到的 key 的 grants 来决定。跑着旧版 llama-swap 的对等节点，或没给那个 key `allowHeaderFlag` grant 的对等节点，仍会存它自己的 capture。
+
+会出的问题：
+
+- **llama-swap 起不来**：坏的 CIDR、`when` 里不认识的条件、`grants` 里的 `root`、没有 `grants` 的 hook，或 `rules` hook 上带 `grants`。错误会给出 hook 的位置，例如 `grants[1] (rules): settings.rules[0].when: col 12: ...`。
+- **某个 grant 不生效**：对照 llama-swap 实际看到的地址检查 `sourceIP`，那个地址在未授权请求的日志行里。debug 日志对每次匹配都会打印 `grants[0]:sourceIP: match ...`。
 
 ## Basic auth 在跨站请求上被拒绝
 
@@ -188,6 +250,30 @@ models:
 `peers.*.apiKey` 被注入到发往那个对等节点的出站请求里，作为 **`Authorization: Bearer <key>` 与 `x-api-key: <key>` 两者**。留空就不加 key。它接受宏，所以用 `${env.*}`。
 
 这是 llama-swap 出示*给*对等节点的 key。它与客户端出示*给* llama-swap 的 `apiKeys` 无关。
+
+## 发往上游的客户端 key
+
+客户端发给 llama-swap 的 `Authorization` 与 `x-api-key` 头**在请求发往对等节点之前被剥掉**，所以对等节点永远看不到你 llama-swap 的 key。要转发它们（比如对等节点也检查同一套 key 时）：
+
+```yaml
+peers:
+  gpu-box:
+    proxy: http://gpu-box:8080
+    enablePassthroughAuth: true
+```
+
+**这很危险。**每个客户端 key，包括带 `root` 的，都会被送到对等节点，任何能读它的日志或流量的人都能看到。绝不要为第三方 API 开启它。对等节点的 `apiKey` 如果设了，仍会替换被转发的头。
+
+本地模型默认拿到客户端的头，有些上游（比如 `llama-server --api-key`）依赖这一点。要为某个模型剥掉它们：
+
+```yaml
+models:
+  qwen:
+    cmd: llama-server --port ${PORT} -m qwen.gguf
+    disablePassthroughAuth: true
+```
+
+如果某个对等节点升级后开始回答 `401`，那是因为它依赖客户端的 key：给它设 `apiKey`，或者你信得过它就设 `enablePassthroughAuth: true`。
 
 ## 你的配置文件里最终有什么
 
