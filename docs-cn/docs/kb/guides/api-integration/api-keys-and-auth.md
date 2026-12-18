@@ -2,12 +2,12 @@
 title: API key、访问控制，以及把秘密挡在配置之外
 summary: 用 apiKeys 或 auth hook 链要求 API key，用 authFile grants 限制 key，把 key 存成哈希，按来源 IP 或 key 名字追加 grants。
 category: guides
-tags: [security, api-keys, auth, authfile, grants, roles, grant-hooks, source-ip, lan, no-capture, secrets, env, rate-limit, users, permissions, access-control, hash, sha256]
+tags: [security, api-keys, auth, authfile, grants, roles, grant-hooks, source-ip, lan, no-capture, skip-capture, secrets, env, rate-limit, users, permissions, access-control, hash, sha256]
 config_keys: [apiKeys, auth, grants, macros, peers.*.apiKey, peers.*.enablePassthroughAuth, models.*.env, models.*.disablePassthroughAuth]
-updated: 2026-12-16
+updated: 2026-12-17
 ---
 
-> 译自 [docs/kb/guides/api-integration/api-keys-and-auth.md](../../../../../docs/kb/guides/api-integration/api-keys-and-auth.md)｜基线 commit `d2439962c`（2026-12-17 随上游 main 重译）｜2026-12-12 译｜[索引与约定](../../../../INDEX.md)
+> 译自 [docs/kb/guides/api-integration/api-keys-and-auth.md](../../../../../docs/kb/guides/api-integration/api-keys-and-auth.md)｜基线 commit `c19d635`（2026-12-18 随上游 main 重译）｜2026-12-12 译｜[索引与约定](../../../../INDEX.md)
 
 # API key，以及把秘密挡在配置之外
 
@@ -85,7 +85,10 @@ roles:
       - model: "qwen**"
   - name: admin
     grants:
-      - root
+      - inference
+      - operator
+      - upstream
+      - model: "**"
 
 keys:
   - name: laptop
@@ -106,13 +109,14 @@ keys:
 
 | Grant | 允许什么 |
 |---|---|
-| `root` | 一切 |
 | `inference` | 模型端点（`/v1/chat/completions`、`/v1/embeddings`……）与 `/v1/models` |
 | `model: <pattern>` | 经 `inference` 或 `upstream` 使用这个模式匹配的模型 |
 | `upstream` | `/upstream/<model>/`、`/comfyui/` 与 `/audiocpp/` |
 | `operator` | 网页界面、`/api/*`、`/logs`、`/metrics`、`/running` 与 `/unload`，对所有模型 |
 | `allowHeaderFlag: <pattern>` | 发送这个模式匹配的 `x-llama-swap-<flag>` 头（见[grant hook](#按请求追加-grantgrants)） |
+| `skipCapture` | 没有额外的：这个 key 的请求与响应绝不存为 capture |
 
+- 没有覆盖一切的 grant。完全访问是 `inference`、`operator`、`upstream` 与 `model: "**"`，如果这个 key 还应发送 header flag，再加 `allowHeaderFlag: "*"`。旧的 `root` grant 已被移除，llama-swap 带着它会拒绝启动。
 - 没有 `model` grant 时，`inference` 与 `upstream` 什么都不做。`/v1/models` 只列出这个 key 的 `model` grants 匹配的模型。
 - 在 `model` 模式里，`*` 在一个以 `/` 分隔的段内匹配，`**` 跨段匹配。它在别名、selector 与 profile 应用之后对照模型的真实 ID 检查。对等模型按 `<peer>/<model>` 检查。`qwen*` 匹配 `qwen-7b` 但不匹配 `gpu-box/qwen-7b`。
 - 登录网页界面需要 `operator`。登录表单以 "Access denied" 拒绝其他 key。
@@ -189,18 +193,28 @@ grants:
 - `keyName` 匹配放行这个请求的 `authFile` key 的名字。`*` 匹配任意一段字符。`apiKeys` 与 `allow` 不指名 key，所以永远不匹配它们的请求。
 - `header` 在头存在时匹配，或它的值与 `values` 之一完全相等时匹配。`Host` 也可以。MCP 工具展示的 config 里头的值是被隐藏的。
 - `rules` 自己没有 `grants`。每条规则里，`when` 用 `&`（与）、`|`（或）与括号组合同样的条件。参数是纯文本。参数里含 `,`、`(`、`)` 或 `"` 时用 `"..."` 括起来。没有"非"。
-- `grants` 用 `authFile` 的语法。`root` 会被拒绝。
-- `apiKeys` 与 `allow` 给的是 `root`，它已经覆盖一切 grant，所以 grant hook 对它们的请求不起作用。把它们与 `authFile` 搭配使用。
+- `grants` 用 `authFile` 的语法。
+- `apiKeys` 与 `allow` 给的是完全访问（`inference`、`operator`、`upstream`、`model: "**"`、`allowHeaderFlag: "*"`），所以 grant hook 对它们的请求只在追加 `skipCapture` 时才有意义。其余情况把它们与 `authFile` 搭配使用。
 
 **警告：客户端自己决定头。**任何能访问 llama-swap 的人都能发送 `X-Team: research`。只有当 llama-swap 前面的代理会设置或剥掉那个头时才用 `header`，并让 llama-swap 不出现在任何其他网络路径上。
 
 ### Header flag
 
-请求可以用 `x-llama-swap-<flag>` 头改变 llama-swap 处理它的方式，但前提是有那个 flag 的 `allowHeaderFlag` grant。没有 grant 时，头在请求被转发给模型或对等节点之前被移除。`allowHeaderFlag: "*"` 允许所有 flag。`root` 也全部允许。
+请求可以用 `x-llama-swap-<flag>` 头改变 llama-swap 处理它的方式，但前提是有那个 flag 的 `allowHeaderFlag` grant。没有 grant 时，头在请求被转发给模型或对等节点之前被移除。`allowHeaderFlag: "*"` 允许所有 flag。`apiKeys` 与 `allow` 给的就是它。
 
 | Header | 效果 |
 |---|---|
 | `x-llama-swap-no-capture: true` | 请求与响应不存为 capture |
+
+想在客户端不发头的情况下跳过 capture，就改为授予 `skipCapture`。`apiKeys` 与 `allow` 不给它，所以除非 grant hook 追加，它们仍会存 capture。下面这个匹配 `authFile` 里名为 `ci-*` 的 key；`apiKeys` 与 `allow` 的请求没有 key 名，对它们用 `sourceIP`：
+
+```yaml
+grants:
+  - use: keyName
+    settings:
+      names: ["ci-*"]
+    grants: [skipCapture]
+```
 
 网页界面在 **Settings > Privacy > Incognito** 打开时，对推理请求发送 `x-llama-swap-no-capture`。被跳过的 capture 以 debug 级别记日志。
 
@@ -208,7 +222,7 @@ grants:
 
 会出的问题：
 
-- **llama-swap 起不来**：坏的 CIDR、`when` 里不认识的条件、`grants` 里的 `root`、没有 `grants` 的 hook，或 `rules` hook 上带 `grants`。错误会给出 hook 的位置，例如 `grants[1] (rules): settings.rules[0].when: col 12: ...`。
+- **llama-swap 起不来**：坏的 CIDR、`when` 里不认识的条件、已被移除的 `root` grant、没有 `grants` 的 hook，或 `rules` hook 上带 `grants`。错误会给出 hook 的位置，例如 `grants[1] (rules): settings.rules[0].when: col 12: ...`。
 - **某个 grant 不生效**：对照 llama-swap 实际看到的地址检查 `sourceIP`，那个地址在未授权请求的日志行里。debug 日志对每次匹配都会打印 `grants[0]:sourceIP: match ...`。
 
 ## Basic auth 在跨站请求上被拒绝
@@ -262,7 +276,7 @@ peers:
     enablePassthroughAuth: true
 ```
 
-**这很危险。**每个客户端 key，包括带 `root` 的，都会被送到对等节点，任何能读它的日志或流量的人都能看到。绝不要为第三方 API 开启它。对等节点的 `apiKey` 如果设了，仍会替换被转发的头。
+**这很危险。**每个客户端 key，包括完全访问的，都会被送到对等节点，任何能读它的日志或流量的人都能看到。绝不要为第三方 API 开启它。对等节点的 `apiKey` 如果设了，仍会替换被转发的头。
 
 本地模型默认拿到客户端的头，有些上游（比如 `llama-server --api-key`）依赖这一点。要为某个模型剥掉它们：
 

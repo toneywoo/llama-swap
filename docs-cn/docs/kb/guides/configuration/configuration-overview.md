@@ -4,10 +4,10 @@ summary: 先从一个小的 config.yaml 开始，把 Docs agent 跑起来，之�
 category: guides
 tags: [getting-started, configuration, minimal, docs-agent, cmd]
 config_keys: [models.*.cmd, models.*.capabilities]
-updated: 2026-12-08
+updated: 2026-12-12
 ---
 
-> 译自 [docs/kb/guides/configuration/configuration-overview.md](../../../../../docs/kb/guides/configuration/configuration-overview.md)｜基线 commit `a0fe8ed`｜2026-12-12 译｜[索引与约定](../../../../INDEX.md)
+> 译自 [docs/kb/guides/configuration/configuration-overview.md](../../../../../docs/kb/guides/configuration/configuration-overview.md)｜基线 commit `c19d635`（2026-12-18 随上游 main 重译）｜2026-12-12 译｜[索引与约定](../../../../INDEX.md)
 
 # 配置总览
 
@@ -52,7 +52,7 @@ curl --unix-socket "$HOME/llama-swap-run/http.sock" http://localhost/v1/models
 
 如果路径已经存在，启动会失败。llama-swap 运行期间让套接字留在原处。优雅关闭会移除套接字。崩溃之后，先确认旧进程已经停止，再移除它的套接字并重启。
 
-`-validate` 检查配置文件并退出，不启动任何东西——在你还在把 YAML 调对的时候很有用：
+`-validate` 检查配置文件并退出，不启动任何东西——在你还在把 YAML 调对的时候很有用。它也会读取 `auth` hook 用到的任何文件（比如 `authFile`），所以这类文件坏了会在这里就报错，而不是等到启动时：
 
 ```bash
 llama-swap -config config.yaml -validate
