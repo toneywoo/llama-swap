@@ -3,10 +3,10 @@ title: 构建统一的 llama-swap 镜像
 summary: 统一镜像如何由各项目的 Dockerfile 拼装而成，如何构建它并钉住源码版本（LS_VERSION）、添加一个引擎，以及验证 kubeswap 在里面。
 category: guides
 tags: [kubeswap, unified-image, docker, build, llama-server, sd-server, whisper, audiocpp, ls-version, custom-engine]
-updated: 2026-09-12
+updated: 2026-12-18
 ---
 
-> 译自 [docs/kb/guides/operations/building-unified-image.md](../../../../../docs/kb/guides/operations/building-unified-image.md)｜基线 commit `a0fe8ed`｜2026-12-12 译｜[索引与约定](../../../../INDEX.md)
+> 译自 [docs/kb/guides/operations/building-unified-image.md](../../../../../docs/kb/guides/operations/building-unified-image.md)｜基线 commit `79e06dc`（2026-12-19 随上游 main 重译）｜2026-12-12 译｜[索引与约定](../../../../INDEX.md)
 
 # 构建统一的 llama-swap 镜像
 
@@ -23,6 +23,8 @@ updated: 2026-09-12
 ```
 
 选你的 GPU 需要的花色；纯 CPU 的机群哪个都能跑（Vulkan 最精简）。完整的构建机制（缓存、CI 阶段、多架构 manifest）在 `docker/unified/README.md`。
+
+`ik-llama-server` 目前在统一镜像里是禁用状态（issue #1514），所以它的二进制不包含在内。ik-llama 的 Dockerfile、安装器与构建配方保留在 `docker/unified/`；要重新启用，就从 `build-image.sh` 的 `DISABLED_PROJECTS` 里去掉 `ik-llama`，并把它恢复到 CI 的项目列表里。
 
 ## Go 版本：LS_VERSION
 
@@ -42,7 +44,7 @@ LS_VERSION=<commit-or-tag> ./build-image.sh --vulkan
 | `<project>.Dockerfile` + `install-<project>.sh` | 一个上游项目，作为 `/install` 的 `scratch` 镜像 |
 | `runtime.Dockerfile` | 最终镜像，把那些 `/install` 树拷进 `/usr/local/bin` |
 
-`runtime.Dockerfile` 是拼装点：每个项目得到一个 `FROM ${PROJECT_IMAGE}` 阶段，runtime 段把二进制 `COPY` 出来。kubeswap 阶段从 `golang` 容器里用 `LS_VERSION` 的源码构建，落在 `/usr/local/bin/kubeswap`。
+`runtime.Dockerfile` 是拼装点：每个项目得到一个 `FROM ${PROJECT_IMAGE}` 阶段，runtime 段把二进制 `COPY` 出来。被禁用的项目走空的 `/install` 兜底并被跳过。kubeswap 阶段从 `golang` 容器里用 `LS_VERSION` 的源码构建，落在 `/usr/local/bin/kubeswap`。
 
 ### 添加一个引擎
 

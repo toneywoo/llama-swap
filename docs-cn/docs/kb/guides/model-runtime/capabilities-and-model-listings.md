@@ -4,10 +4,10 @@ summary: 在 /v1/models 里宣传图像、工具、推理强度等级与上下�
 category: guides
 tags: [capabilities, voices, speech, models, tools, reasoning, vision, context, autodetect, embeddings, reranker, llama-server, vllm, halogen, playground, decisions]
 config_keys: [models.*.capabilities, models.*.capabilities.disableAuto, models.*.capabilities.voices, models.*.capabilities.embeddings, models.*.capabilities.reranker, models.*.capabilities.reasoning, models.*.capabilities.reasoning_efforts, models.*.metadata, store.path]
-updated: 2026-11-10
+updated: 2026-12-17
 ---
 
-> 译自 [docs/kb/guides/model-runtime/capabilities-and-model-listings.md](../../../../../docs/kb/guides/model-runtime/capabilities-and-model-listings.md)｜基线 commit `d2439962c`（2026-12-17 随上游 main 重译）｜2026-12-12 译｜[索引与约定](../../../../INDEX.md)
+> 译自 [docs/kb/guides/model-runtime/capabilities-and-model-listings.md](../../../../../docs/kb/guides/model-runtime/capabilities-and-model-listings.md)｜基线 commit `79e06dc`（2026-12-19 随上游 main 重译）｜2026-12-12 译｜[索引与约定](../../../../INDEX.md)
 
 # 模型能力与模型列表
 
@@ -211,6 +211,7 @@ Playground 的每个页签找它需要的模态，并把那些模型列在最前
 | Speech | `in` 有 `text`，`out` 有 `audio` |
 | Transcription | `in` 有 `audio`，`out` 有 `text` |
 | Rerank | `reranker: true` |
+| Embeddings | `embeddings: true` |
 | Help 的 Docs agent | `tools: true` |
 
 模型一旦被加载，发现就自己填好这里的大多数，所以 llama-server 模型通常自己就排好序。什么都不报告的模型仍会被列出，放在更下面的"Local"里，所以没有东西会因为缺配置而从选择器里消失。图像、speech 与转写服务器是最值得手动设置的：从它们那里什么都读不到，所以没有 `in`/`out` 块它们永远不会排到自己页签的最前。
