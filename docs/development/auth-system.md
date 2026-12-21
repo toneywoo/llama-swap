@@ -110,6 +110,11 @@ end of chain     → INFO log, 401 with a Bearer challenge for the UI and browse
                    and a Basic challenge for other clients
 ```
 
+Before each hook runs, the middleware sets the Tailcat client node key on
+its fresh `Identity` (`TailcatNode()`, empty off the Tailcat listener).
+Tailcat is the transport, not a credential, so the key is there whichever
+hook allows and the `tailcatNode` grant condition can match it.
+
 Each hook gets its own `Identity`, so a credential or grant set by a hook
 that didn't allow the request is dropped and can't leak into a later hook's
 Allow.
@@ -170,7 +175,23 @@ Building:
   Auth middleware checks the key in the cookie through the current hook chain
   and strips the cookie before the request goes downstream. Explicit API
   credentials take precedence. The encryption key is process-local and
-  survives a config reload.
+  survives a config reload, unless `ui.session.secret` sets it.
+- The cookie seals the key with the sign-in time, the last renewal, an expiry
+  set from `ui.session.ttl` and capped at `ui.session.maxLifetime` after
+  sign-in, and the Secure flag and cookie path sign-in chose, which renewal
+  and sign-out reuse whatever the later request shows. A session past its
+  expiry, unused for the current ttl since its last renewal, or older than the
+  current maxLifetime is no session at all, so lowering either applies to
+  sessions already issued. `GET /api/ui/session` renews it only when the probe
+  sends `X-Llama-Swap-Renew: 1`, which the UI does on load and when someone
+  clicks or types, at most once a minute; the probe after a refused request
+  and requests in the background never renew. An event or log stream a session
+  opened ends when that session would under the current settings
+  (`uiSessions.end`, `uiSessionStreamContext`), judged from the cookie that
+  opened it, so a stream in use reconnects about once per ttl with the renewed
+  cookie; the UI's event, log and model log views all reconnect. `DELETE
+  /api/ui/session` expires the cookie, from the UI's own pages only; sessions
+  are not stored, so a copied cookie lasts until it expires.
 
 ## Grant hooks
 
@@ -204,7 +225,7 @@ type GrantHook interface {
 - Bags are built once in `NewGrantHooks` and shared by every request: return
   them, don't change them.
 - A condition that can't tell is false (no subject, unparsable
-  `RemoteAddr`). That is why the expression language has no `!`.
+  `RemoteAddr`, no Tailcat node). That is why the expression language has no `!`.
 - `server.New` builds `Server.grantHooks` with `auth.NewGrantHooks`. Tests
   that build a `Server` by hand and need them set it themselves.
 
@@ -282,6 +303,8 @@ Model:
   `grant.Model("mysource/qwen*")`. A wrong value type doesn't compile.
 - `auth.Has(r, q)` is true when an entry of `q`'s kind matches `q` under the
   kind's match rule. Flags match when present.
+- `anonymous` sets only its `settings.grants`, and only on a request with no
+  `Authorization` or `x-api-key` header; any such header makes it pass.
 - **No wildcard grant.** `allow` and `apiKeys` set `grant.FullAccess`
   (`grant/fullaccess.go`): `inference`, `operator`, `upstream`,
   `model: "**"` and `allowHeaderFlag: "*"`. It is a fixed list, so a new

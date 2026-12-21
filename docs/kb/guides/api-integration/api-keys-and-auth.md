@@ -1,10 +1,10 @@
 ---
 title: API keys, access control, and keeping secrets out of your config
-summary: Require API keys with apiKeys or an auth hook chain, limit keys with authFile grants, store keys as hashes, add grants by source IP or key name.
+summary: Require API keys with apiKeys or an auth hook chain, limit keys with authFile grants, let keyless requests in with anonymous, store keys as hashes, add grants by source IP, key name or Tailcat node.
 category: guides
-tags: [security, api-keys, auth, authfile, grants, roles, grant-hooks, source-ip, lan, no-capture, skip-capture, secrets, env, rate-limit, users, permissions, access-control, hash, sha256]
-config_keys: [apiKeys, auth, grants, macros, peers.*.apiKey, peers.*.enablePassthroughAuth, models.*.env, models.*.disablePassthroughAuth]
-updated: 2026-12-17
+tags: [security, api-keys, auth, authfile, anonymous, grants, roles, grant-hooks, source-ip, tailcat, lan, no-capture, skip-capture, secrets, env, rate-limit, users, permissions, access-control, hash, sha256]
+config_keys: [apiKeys, auth, grants, macros, peers.*.apiKey, peers.*.enablePassthroughAuth, models.*.env, models.*.disablePassthroughAuth, ui.session, ui.session.ttl, ui.session.maxLifetime, ui.session.secret]
+updated: 2026-12-18
 ---
 
 # API keys and keeping secrets out of your config
@@ -25,9 +25,49 @@ the password in HTTP Basic.
 Open `/ui/` and enter your API key in the sign-in form. Your password manager
 can fill the key as a password. The browser keeps an encrypted session cookie.
 llama-swap checks the key against the current config on each request. If the
-key is removed or the server restarts, sign in again. The UI can load its
-sign-in page and static assets before authentication. If sign-in reports too
-many attempts, wait a moment and try again.
+key is removed, sign in again. The UI can load its sign-in page and static
+assets before authentication. If sign-in reports too many attempts, wait a
+moment and try again.
+
+A session ends once it goes unused for a week, and 30 days after sign-in at
+the latest. Loading the UI, clicking or typing in it renews the session, at
+most once a minute; requests a page makes in the background do not, so a tab
+left open still signs out, and its live log and event views stop then too.
+Working only in an upstream's own web UI through llama-swap, such as ComfyUI
+or llama-server's, doesn't renew it either. While someone is using the UI,
+its live log and event views reconnect about once per `ttl`, which briefly
+refreshes the page they are on; with a short `ttl` that happens often. A
+restart signs everyone out, unless `ui.session.secret` is set:
+
+```yaml
+ui:
+  session:
+    ttl: 168h                                 # idle timeout; 0s for none
+    maxLifetime: 720h                         # from sign-in; 0s for no cap
+    secret: "${env.LLAMA_SWAP_UI_SECRET}"     # 32+ characters
+```
+
+`ttl` and `maxLifetime` are `0s` or at least `5m`, and a bare `0` without a
+unit is refused. When both are set, `maxLifetime` can't be shorter than
+`ttl`, including the 168h default, so `maxLifetime: 24h` on its own is
+refused: set a `ttl` of 24h or less with it. A `secret` that is set but
+empty, such as an env macro whose variable is empty, is an error rather than
+no secret; keep the macro in quotes as above, since unquoted an empty value
+reads as no secret at all. Instances with the same secret and keys share a
+sign-in when the browser reaches them at the same host name and path, such
+as behind one load balancer, since the cookie belongs to that host and the
+UI's path. Lowering `ttl` or `maxLifetime` applies to sessions already
+signed in: one ends once unused for the new `ttl`, or the new `maxLifetime`
+after sign-in.
+
+The sign-out button at the bottom of the sidebar ends the session in that
+browser. Close the UI's other tabs first: one renewing the session at that
+moment can sign the browser back in, and if one did, sign out again.
+Sessions are not stored on the server, so sign-out can't end a copy of the
+cookie taken earlier, which lasts until it expires, or, with both `ttl` and
+`maxLifetime` at `0s`, until the secret or the key changes. To end every
+session, change `secret` (or restart without one); to end one key's
+sessions, remove the key.
 
 Generate a real one:
 
@@ -68,6 +108,32 @@ The hooks:
   that key's grants. See below.
 - `allow`: allows every request, with full access. It must be the last hook.
   On its own it is the same as setting no auth at all.
+- `anonymous`: allows a request with no `Authorization` or `x-api-key`
+  header, with only `settings.grants` (none if left out). A request that
+  sends either header, even empty or with a wrong key, is not anonymous: it
+  gets a 401 if no other hook accepts it.
+
+To let requests without a key use one model while keys keep their own access:
+
+```yaml
+auth:
+  - use: authFile
+    settings:
+      path: /etc/llama-swap/auth.yaml
+  - use: anonymous
+    settings:
+      grants: [inference, {model: small-model}]
+```
+
+`anonymous` without `operator` can't use the web UI, so the UI still asks for
+a key. With no grants, anonymous requests get a 403 everywhere unless a grant
+hook adds some, for example `tailcatNode` for clients on the Tailcat listener.
+
+**Warning: check your `grants` list before adding `anonymous`.** Grant hooks
+also apply to anonymous requests. With a `sourceIP` hook that grants
+`operator`, anyone in that range can then use the web UI and unload models
+without a key. To keep such a grant for keyed requests, use a `rules` hook
+that also needs a key name: `sourceIP(192.168.1.0/24) & keyName(*)`.
 
 `apiKeys: [...]` at the top level means exactly the same as an `auth` list
 with one `apiKeys` hook. You can't set both: config loading fails with
@@ -259,6 +325,11 @@ grants:
 - `keyName` matches the name of the `authFile` key that let the request in.
   `*` matches any run of characters. `apiKeys` and `allow` name no key, so it
   never matches their requests.
+- `tailcatNode` matches requests that came over the
+  [Tailcat](../operations/tailcat.md) listener from one of `nodes`, the
+  client node keys `tailcat printpub` shows. `"*"` matches any Tailcat
+  client. Tailcat is only the transport: the `auth` chain must still let the
+  request in, with a key or through `anonymous`.
 - `header` matches when the header is present, or when one of its values
   equals one of `values` exactly. `Host` works too. Header values are
   hidden in the config the MCP tools show.
@@ -314,7 +385,8 @@ stores its own capture.
 
 What goes wrong:
 
-- **llama-swap won't start**: a bad CIDR, an unknown condition in `when`,
+- **llama-swap won't start**: a bad CIDR, a `tailcatNode` entry that isn't a
+  full `nodekey:` (lowercase hex), an unknown condition in `when`,
   the removed `root` grant, a hook without `grants`, or `grants` on a `rules`
   hook. The error gives the hook's position, e.g.
   `grants[1] (rules): settings.rules[0].when: col 12: ...`.
