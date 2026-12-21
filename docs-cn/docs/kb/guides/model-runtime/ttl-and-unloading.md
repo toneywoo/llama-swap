@@ -4,10 +4,10 @@ summary: ttl、globalTTL、unloadTimeout 与 Docker cmdStop 如何相互作用�
 category: guides
 tags: [ttl, unload, vram, memory, idle, docker, container, cmd-stop, pause, resume, gaming]
 config_keys: [globalTTL, unloadTimeout, models.*.ttl, models.*.unloadTimeout, models.*.cmdStop, models.*.compat.ignoreWebsockets]
-updated: 2026-11-04
+updated: 2026-12-19
 ---
 
-> 译自 [docs/kb/guides/model-runtime/ttl-and-unloading.md](../../../../../docs/kb/guides/model-runtime/ttl-and-unloading.md)｜基线 commit `a0fe8ed`｜2026-12-12 译｜[索引与约定](../../../../INDEX.md)
+> 译自 [docs/kb/guides/model-runtime/ttl-and-unloading.md](../../../../../docs/kb/guides/model-runtime/ttl-and-unloading.md)｜基线 commit `8b453f3`（2026-12-21 随上游 main 重译）｜2026-12-12 译｜[索引与约定](../../../../INDEX.md)
 
 # 用 ttl 自动卸载模型
 
@@ -82,11 +82,15 @@ $ curl -X POST http://localhost:8080/api/models/unload/qwen-coder
 ```console
 $ curl -X POST http://localhost:8080/api/models/pause    # 卸载全部，拒绝请求
 $ curl -X POST http://localhost:8080/api/models/resume
+
+# 只暂停或恢复一个模型
+$ curl -X POST http://localhost:8080/api/models/pause/qwen-coder
+$ curl -X POST http://localhost:8080/api/models/resume/qwen-coder
 ```
 
-Models 页有一个做同样事情的 Pause / Resume 按钮，网页界面顶部有一条横幅在推理暂停期间显示。
+模型可以用别名指名；锁落在它解析到的模型上，所以经通往那里的每个其他别名、selector 或 profile 它也适用。Models 页有每模型的 Lock / Unlock 按钮与一个全局 Lock / Unlock 按钮；全局推理被锁时顶部显示一条横幅。
 
-暂停期间，对本地模型的每个请求（`/v1/...`、`/upstream/...`、`/comfyui/...`、`/audiocpp/...`）得到一个带消息 `all inference is paused` 的 `503`，启动预载被跳过。你暂停时正在跑的请求随它们的模型一起被停掉。对等模型不受影响。配置重载保留暂停；重启 llama-swap 清除它。
+暂停期间，受影响的本地模型的请求（`/v1/...`、`/upstream/...`、`/comfyui/...`、`/audiocpp/...`）得到 `503`，启动预载被跳过。你暂停时正在跑的请求随它们的模型一起被停掉。对等模型不受影响。暂停状态保存在配置的 store 里，跨重启与配置重载保留。它跟着那个 store 走：store 的路径改了之后，适用的是存在新路径上的锁。内存 store 在重启时、或重载改动了 store 设置时丢掉它们。
 
 ## 挑一个值
 

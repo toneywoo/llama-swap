@@ -3,11 +3,11 @@ title: 用 Tailcat 连接 llama-swap
 summary: 经 Tailcat 私下暴露推理，并用 Tailcat 连接令牌路由对等节点。
 category: guides
 tags: [tailcat, peers, remote, networking, security]
-config_keys: [tailcat, tailcat.allow, tailcat.models, tailcat.admin, tailcat.debug, peers, peers.*.proxy, peers.*.tailcatKey, peers.*.timeouts]
-updated: 2026-09-26
+config_keys: [grants, tailcat, tailcat.allow, tailcat.models, tailcat.admin, tailcat.debug, peers, peers.*.proxy, peers.*.tailcatKey, peers.*.timeouts]
+updated: 2026-12-18
 ---
 
-> 译自 [docs/kb/guides/operations/tailcat.md](../../../../../docs/kb/guides/operations/tailcat.md)｜基线 commit `a0fe8ed`｜2026-12-12 译｜[索引与约定](../../../../INDEX.md)
+> 译自 [docs/kb/guides/operations/tailcat.md](../../../../../docs/kb/guides/operations/tailcat.md)｜基线 commit `8b453f3`（2026-12-21 随上游 main 重译）｜2026-12-12 译｜[索引与约定](../../../../INDEX.md)
 
 # 用 Tailcat 连接 llama-swap
 
@@ -82,7 +82,29 @@ tailcat:
 
 你也可以打开 llama-swap UI 里的 **Tailcat** 页，抄下 **Tailcat connection token** 下面显示的令牌。这个页只在监听器运行时可用。
 
-如果 llama-swap 要求 key——经 `apiKeys` 或不带 `allow` hook 的 `auth` 链——Tailcat 调用者还必须发送常规的头，比如 `Authorization: Bearer <key>` 或 `x-api-key: <key>`。带 `allow` hook 的链接受不带 key 的 Tailcat 请求。Tailcat 节点授权与 HTTP API-key 认证相互独立：节点授权怎么都适用。
+如果 llama-swap 要求 key——经 `apiKeys` 或不带 `allow` 或 `anonymous` hook 的 `auth` 链——Tailcat 调用者还必须发送常规的头，比如 `Authorization: Bearer <key>` 或 `x-api-key: <key>`。带 `allow` 或 `anonymous` hook 的链接受不带 key 的 Tailcat 请求。Tailcat 节点授权与 HTTP API-key 认证相互独立：节点授权怎么都适用。
+
+要按节点 key 给 Tailcat 客户端授予权限，用 `tailcatNode` [grant hook](../api-integration/api-keys-and-auth.md)。它给 `auth` 链已放行的请求追加 grants。带着 `anonymous` hook 时，Tailcat 客户端可以不带 key 用一个模型，而常规监听器上的无 key 请求什么都得不到。带 key 的请求保留自己的访问权，经 Tailcat 还额外得到 `tailcatNode` 追加的：
+
+```yaml
+tailcat:
+  allow: ["*"]
+  models: ["*"]
+
+auth:
+  - use: authFile
+    settings:
+      path: /etc/llama-swap/auth.yaml
+  - use: anonymous          # 自己没有 grants
+
+grants:
+  - use: tailcatNode
+    settings:
+      nodes: ["*"]          # 或 nodekey:... 值
+    grants: [inference, {model: small-model}]
+```
+
+`tailcat.admin` 与 `tailcat.models` 仍在检查 grants 之前限定 Tailcat 客户端能到达什么。
 
 ## 连接一个客户端
 

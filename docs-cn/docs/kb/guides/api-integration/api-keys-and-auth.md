@@ -1,13 +1,13 @@
 ---
 title: API key、访问控制，以及把秘密挡在配置之外
-summary: 用 apiKeys 或 auth hook 链要求 API key，用 authFile grants 限制 key，把 key 存成哈希，按来源 IP 或 key 名字追加 grants。
+summary: 用 apiKeys 或 auth hook 链要求 API key，用 authFile grants 限制 key，用 anonymous 放行无 key 请求，把 key 存成哈希，按来源 IP、key 名字或 Tailcat 节点追加 grants。
 category: guides
-tags: [security, api-keys, auth, authfile, grants, roles, grant-hooks, source-ip, lan, no-capture, skip-capture, secrets, env, rate-limit, users, permissions, access-control, hash, sha256]
-config_keys: [apiKeys, auth, grants, macros, peers.*.apiKey, peers.*.enablePassthroughAuth, models.*.env, models.*.disablePassthroughAuth]
-updated: 2026-12-17
+tags: [security, api-keys, auth, authfile, anonymous, grants, roles, grant-hooks, source-ip, tailcat, lan, no-capture, skip-capture, secrets, env, rate-limit, users, permissions, access-control, hash, sha256]
+config_keys: [apiKeys, auth, grants, macros, peers.*.apiKey, peers.*.enablePassthroughAuth, models.*.env, models.*.disablePassthroughAuth, ui.session, ui.session.ttl, ui.session.maxLifetime, ui.session.secret]
+updated: 2026-12-18
 ---
 
-> 译自 [docs/kb/guides/api-integration/api-keys-and-auth.md](../../../../../docs/kb/guides/api-integration/api-keys-and-auth.md)｜基线 commit `c19d635`（2026-12-18 随上游 main 重译）｜2026-12-12 译｜[索引与约定](../../../../INDEX.md)
+> 译自 [docs/kb/guides/api-integration/api-keys-and-auth.md](../../../../../docs/kb/guides/api-integration/api-keys-and-auth.md)｜基线 commit `8b453f3`（2026-12-21 随上游 main 重译）｜2026-12-12 译｜[索引与约定](../../../../INDEX.md)
 
 # API key，以及把秘密挡在配置之外
 
@@ -22,7 +22,21 @@ apiKeys:
 
 API 客户端可以把它作为 `Authorization: Bearer <key>`、`x-api-key: <key>`，或 HTTP Basic 里的密码来出示。
 
-打开 `/ui/`，在登录表单里输入你的 API key。你的密码管理器可以把 key 当密码填写。浏览器保存一个加密的会话 cookie。llama-swap 在每个请求上对照当前配置检查这个 key。如果 key 被移除或服务器重启，就要重新登录。UI 可以在认证之前加载它的登录页与静态资产。如果登录提示尝试次数太多，稍等一下再试。
+打开 `/ui/`，在登录表单里输入你的 API key。你的密码管理器可以把 key 当密码填写。浏览器保存一个加密的会话 cookie。llama-swap 在每个请求上对照当前配置检查这个 key。如果 key 被移除，就要重新登录。UI 可以在认证之前加载它的登录页与静态资产。如果登录提示尝试次数太多，稍等一下再试。
+
+会话一旦闲置满一周就结束，最迟在登录 30 天后结束。加载 UI、在里面点击或打字会续期会话，每分钟至多一次；页面在后台发的请求不算，所以一个一直开着的标签页仍会被签出，它的实时日志与事件视图那时也停止。只经 llama-swap 使用某个上游自己的网页界面（比如 ComfyUI 或 llama-server 的）也不续期。有人使用 UI 时，它的实时日志与事件视图大约每 `ttl` 重连一次，会把所在页面短暂刷新；`ttl` 短时这会发生得很频繁。重启会把所有人签出，除非设了 `ui.session.secret`：
+
+```yaml
+ui:
+  session:
+    ttl: 168h                                 # 闲置超时；0s 为不限
+    maxLifetime: 720h                         # 从登录起算；0s 为无上限
+    secret: "${env.LLAMA_SWAP_UI_SECRET}"     # 32 个字符以上
+```
+
+`ttl` 与 `maxLifetime` 要么是 `0s`，要么至少 `5m`，不带单位的裸 `0` 会被拒绝。两个都设时，`maxLifetime` 不能比 `ttl` 短——168h 的默认值也算在内——所以单独设 `maxLifetime: 24h` 会被拒绝：要配一个 24h 或更短的 `ttl`。`secret` 设了但为空（比如 env 宏的变量是空的）是错误，而不是"没有秘密"；宏要像上面那样带引号，因为不带引号的空值会被读作根本没有秘密。相同 secret 与相同 key 的实例，在浏览器经同一主机名与路径访问它们时（比如在一个负载均衡器后面）共享登录——cookie 属于那个主机与 UI 的路径。调低 `ttl` 或 `maxLifetime` 对已登录的会话也生效：一个会话闲置满新的 `ttl` 就结束，或登录满新的 `maxLifetime` 就结束。
+
+侧边栏底部的退出按钮结束该浏览器里的会话。先关掉 UI 的其他标签页：恰好在那一刻续期会话的标签页能把浏览器重新签回登录，如果发生了，就再签出一次。会话不存储在服务器上，所以签出结束不了之前被拿走的 cookie 副本——它会一直有效到过期，或者在 `ttl` 与 `maxLifetime` 都是 `0s` 时，直到 secret 或 key 变化。要结束所有会话，就改 `secret`（或者不设它重启）；要结束某个 key 的会话，就把那个 key 移除。
 
 生成一个真的：
 
@@ -52,6 +66,23 @@ auth:
 - `apiKeys`：允许 key 在 `settings.keys` 里的请求，带全部访问权。
 - `authFile`：允许 key 在一个独立 YAML 文件里的请求，带那个 key 的 grants。见下文。
 - `allow`：允许每个请求，带全部访问权。它必须是最后一个 hook。只设它一个与干脆不设 auth 相同。
+- `anonymous`：允许不带 `Authorization` 或 `x-api-key` 头的请求，只带 `settings.grants`（不写就没有）。发送了任一头（哪怕是空的或带着错的 key）的请求就不是 anonymous：没有别的 hook 接受它时，它得到 401。
+
+要让不带 key 的请求能用一个模型、而带 key 的请求保留自己的访问权：
+
+```yaml
+auth:
+  - use: authFile
+    settings:
+      path: /etc/llama-swap/auth.yaml
+  - use: anonymous
+    settings:
+      grants: [inference, {model: small-model}]
+```
+
+不带 `operator` 的 `anonymous` 不能用网页界面，所以 UI 仍会要 key。没有 grants 时，anonymous 请求在哪里都得到 403，除非某个 grant hook 给它追加——比如给 Tailcat 监听器上的客户端用 `tailcatNode`。
+
+**警告：加 `anonymous` 之前先检查你的 `grants` 列表。**grant hook 对 anonymous 请求同样生效。带一个授予 `operator` 的 `sourceIP` hook 时，那个网段里的任何人都能不带 key 用网页界面并卸载模型。要把这种 grant 只留给带 key 的请求，用一条同时要求 key 名字的 `rules` hook：`sourceIP(192.168.1.0/24) & keyName(*)`。
 
 顶层的 `apiKeys: [...]` 与带一个 `apiKeys` hook 的 `auth` 列表含义完全相同。你不能两个都设：配置加载会以 `apiKeys and auth cannot both be set` 失败。两个都不设时，每个请求都被允许。
 
@@ -191,6 +222,7 @@ grants:
 
 - `sourceIP` 检查直接连接的地址。`X-Forwarded-For` 被忽略，所以在反向代理后面每个请求都来自代理的地址。
 - `keyName` 匹配放行这个请求的 `authFile` key 的名字。`*` 匹配任意一段字符。`apiKeys` 与 `allow` 不指名 key，所以永远不匹配它们的请求。
+- `tailcatNode` 匹配经 [Tailcat](../operations/tailcat.md) 监听器、来自 `nodes` 之一的请求——`nodes` 是 `tailcat printpub` 展示的客户端节点 key。`"*"` 匹配任何 Tailcat 客户端。Tailcat 只是传输：`auth` 链仍须放行这个请求，带 key 或经 `anonymous`。
 - `header` 在头存在时匹配，或它的值与 `values` 之一完全相等时匹配。`Host` 也可以。MCP 工具展示的 config 里头的值是被隐藏的。
 - `rules` 自己没有 `grants`。每条规则里，`when` 用 `&`（与）、`|`（或）与括号组合同样的条件。参数是纯文本。参数里含 `,`、`(`、`)` 或 `"` 时用 `"..."` 括起来。没有"非"。
 - `grants` 用 `authFile` 的语法。
@@ -222,7 +254,7 @@ grants:
 
 会出的问题：
 
-- **llama-swap 起不来**：坏的 CIDR、`when` 里不认识的条件、已被移除的 `root` grant、没有 `grants` 的 hook，或 `rules` hook 上带 `grants`。错误会给出 hook 的位置，例如 `grants[1] (rules): settings.rules[0].when: col 12: ...`。
+- **llama-swap 起不来**：坏的 CIDR、不是完整 `nodekey:`（小写十六进制）的 `tailcatNode` 条目、`when` 里不认识的条件、已被移除的 `root` grant、没有 `grants` 的 hook，或 `rules` hook 上带 `grants`。错误会给出 hook 的位置，例如 `grants[1] (rules): settings.rules[0].when: col 12: ...`。
 - **某个 grant 不生效**：对照 llama-swap 实际看到的地址检查 `sourceIP`，那个地址在未授权请求的日志行里。debug 日志对每次匹配都会打印 `grants[0]:sourceIP: match ...`。
 
 ## Basic auth 在跨站请求上被拒绝
