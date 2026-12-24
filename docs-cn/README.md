@@ -1,4 +1,4 @@
-> 译自 [README.md](../README.md)｜基线 commit `a0fe8ed`｜2026-12-12 译｜[索引与约定](INDEX.md)
+> 译自 [README.md](../README.md)｜基线 commit `d23881a`（2026-12-24 随上游 main 重译）｜2026-12-12 译｜[索引与约定](INDEX.md)
 
 ![llama-swap header image](../docs/assets/hero5.webp)
 ![GitHub Downloads (all assets, all releases)](https://img.shields.io/github/downloads/mostlygeek/llama-swap/total)
@@ -32,6 +32,7 @@
   - `v1/realtime` - websocket，模型来自 `?model={model_id}` 查询参数或第一个 `session.update` 事件
   - `v1/images/generations`
   - `v1/images/edits`
+  - `v1/videos` - 有视频任务在跑时模型不会被换出（[#1523](https://github.com/mostlygeek/llama-swap/issues/1523)）
 - ✅ Anthropic API 支持的端点：
   - `v1/messages`
   - `v1/messages/count_tokens`
@@ -45,6 +46,8 @@
   - `/sdapi/v1/txt2img`
   - `/sdapi/v1/img2img`
   - `/sdapi/v1/loras` - 需要请求体中的 `model` 来取出正确的 lora
+  - `/sdcpp/v1/vid_gen` - 有视频任务在跑时模型不会被换出（[#1551](https://github.com/mostlygeek/llama-swap/issues/1551)）
+  - `/sdcpp/v1/capabilities` - 需要提供 `?model={model_id}` 查询参数
 - ✅ [audio.cpp](https://github.com/0xShug0/audio.cpp) 支持的[额外端点](https://github.com/0xShug0/audio.cpp/blob/main/app/server/README.md#post-v1tasksrun)
   - `/audioapi/v1/tasks/run`
 - ✅ `/audiocpp/` - audio.cpp 的 UI 端点，由 `audiocpp_auto` 模型提供（[#1221](https://github.com/mostlygeek/llama-swap/issues/1221)）

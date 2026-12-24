@@ -4,10 +4,10 @@ summary: 把 kubeswap wrapper 用作 cmd/cmdStop，让 llama-swap 把后端服�
 category: guides
 tags: [kubernetes, kubeswap, deployment, k8s, operator, pod, namespace, pvc, gpu, dra, resourceclaim, multi-backend, sd-server, whisper-server, audiocpp_server]
 config_keys: [models.*.cmd, models.*.cmdStop, models.*.proxy, models.*.checkEndpoint, models.*.capabilities, healthCheckTimeout, unloadTimeout, routing]
-updated: 2026-12-07
+updated: 2026-12-22
 ---
 
-> 译自 [docs/kb/guides/tools/kubeswap.md](../../../../../docs/kb/guides/tools/kubeswap.md)｜基线 commit `a0fe8ed`｜2026-12-12 译｜[索引与约定](../../../../INDEX.md)
+> 译自 [docs/kb/guides/tools/kubeswap.md](../../../../../docs/kb/guides/tools/kubeswap.md)｜基线 commit `d23881a`（2026-12-24 随上游 main 重译）｜2026-12-12 译｜[索引与约定](../../../../INDEX.md)
 
 # 用 kubeswap 在 Kubernetes 里运行推理服务器
 
@@ -41,6 +41,7 @@ models:
       --diffusion-model /models/krea-2-turbo-Q4_K_M.gguf
       --listen-port 8080
     cmdStop: kubeswap delete --model krea2-turbo --namespace {{ .Release.Namespace }} --wait 60s
+    unloadTimeout: 75   # longer than cmdStop's --wait
 ```
 
 `--namespace` 必须是前端运行的那个 namespace：kubeswap 的 RBAC（chart 的 Role/RoleBinding）是 namespace 级的，换个 namespace 就会吃 403。chart 里的 `{{ .Release.Namespace }}` 占位符让它保持正确；手搓的 Deployment 或已有的 ConfigMap 里，就把 release 的 namespace 写成字面值。

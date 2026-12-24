@@ -4,10 +4,10 @@ summary: vllm-wrapper 用作 cmd 与 cmdStop，让 llama-swap 把运行中的 vL
 category: guides
 tags: [vllm-wrapper, vllm, sleep-mode, wake-up, vram, swap, tools]
 config_keys: [models.*.cmd, models.*.cmdStop, models.*.proxy, models.*.ttl]
-updated: 2026-10-23
+updated: 2026-12-22
 ---
 
-> 译自 [docs/kb/guides/tools/vllm-wrapper.md](../../../../../docs/kb/guides/tools/vllm-wrapper.md)｜基线 commit `a0fe8ed`｜2026-12-12 译｜[索引与约定](../../../../INDEX.md)
+> 译自 [docs/kb/guides/tools/vllm-wrapper.md](../../../../../docs/kb/guides/tools/vllm-wrapper.md)｜基线 commit `d23881a`（2026-12-24 随上游 main 重译）｜2026-12-12 译｜[索引与约定](../../../../INDEX.md)
 
 # 用 vllm-wrapper 与 sleep mode 快速切换 vLLM
 
@@ -72,4 +72,4 @@ models:
 - **第一次换入超时。**冷启动要加载模型。调高 `--wait-timeout` 与 `healthCheckTimeout`。
 - **sleep mode 出错。**vLLM 只在以 `--enable-sleep-mode` 启动时才应答 `/sleep` 与 `/wake_up`；没有它 `cmdStop` 失败。
 - **VRAM 没有被释放。**查 vLLM 自己的日志里 `/sleep` 请求与它的结果。一个睡眠级别释放什么由 vLLM 定义，不由 vllm-wrapper 定义。
-- **卸载时 vLLM 被杀、下一次换入成了冷启动。**`serve` 退出时 llama-swap 把模型当作已停止。`cmdStop` 里没有 `--stop-pid ${PID}` 时，`serve` 继续跑；`unloadTimeout`（默认 10s）之后 llama-swap 杀掉整个进程组，包括 `--` 之后直接启动的 vLLM。永远传 `--stop-pid ${PID}`。用 `systemd-run` 启动 vLLM 也能让它不进进程组。
+- **卸载时 vLLM 被杀、下一次换入成了冷启动。**`serve` 已退出且 `cmdStop` 已返回时，llama-swap 才把模型当作已停止。`cmdStop` 里没有 `--stop-pid ${PID}` 时，`serve` 继续跑；`unloadTimeout`（默认 10s）之后 llama-swap 杀掉整个进程组，包括 `--` 之后直接启动的 vLLM。永远传 `--stop-pid ${PID}`。用 `systemd-run` 启动 vLLM 也能让它不进进程组。

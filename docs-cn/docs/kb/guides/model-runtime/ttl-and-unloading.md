@@ -4,10 +4,10 @@ summary: ttl、globalTTL、unloadTimeout 与 Docker cmdStop 如何相互作用�
 category: guides
 tags: [ttl, unload, vram, memory, idle, docker, container, cmd-stop, pause, resume, gaming]
 config_keys: [globalTTL, unloadTimeout, models.*.ttl, models.*.unloadTimeout, models.*.cmdStop, models.*.compat.ignoreWebsockets]
-updated: 2026-12-19
+updated: 2026-12-22
 ---
 
-> 译自 [docs/kb/guides/model-runtime/ttl-and-unloading.md](../../../../../docs/kb/guides/model-runtime/ttl-and-unloading.md)｜基线 commit `8b453f3`（2026-12-21 随上游 main 重译）｜2026-12-12 译｜[索引与约定](../../../../INDEX.md)
+> 译自 [docs/kb/guides/model-runtime/ttl-and-unloading.md](../../../../../docs/kb/guides/model-runtime/ttl-and-unloading.md)｜基线 commit `d23881a`（2026-12-24 随上游 main 重译）｜2026-12-12 译｜[索引与约定](../../../../INDEX.md)
 
 # 用 ttl 自动卸载模型
 
@@ -51,7 +51,9 @@ models:
     unloadTimeout: 30    # docker stop 很慢
 ```
 
-它适用于每一种卸载——TTL 到期、手动卸载或切换。`unloadTimeout` 为 `0` 的模型用全局值。
+它适用于 TTL 到期与手动卸载。`unloadTimeout` 为 `0` 的模型用全局值。切换则最多等 `healthCheckTimeout`。
+
+带 `cmdStop` 的模型要等进程退出、且 `cmdStop` 返回之后才算已停止，所以 `docker stop` 还在释放 GPU 时，切换不会启动下一个模型。超时到了 `cmdStop` 还在跑，llama-swap 记一条警告就继续走，不杀它。
 
 对任何关闭慢的东西调高它：容器、vLLM、任何 `cmdStop` 要跟别的 daemon 说话的。太低了 llama-swap 会在关闭中途强杀进程，可能留下容器在跑、显存被占着。
 
