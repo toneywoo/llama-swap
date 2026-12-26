@@ -1,4 +1,4 @@
-> 译自 [README.md](../README.md)｜基线 commit `d23881a`（2026-12-24 随上游 main 重译）｜2026-12-12 译｜[索引与约定](INDEX.md)
+> 译自 [README.md](../README.md)｜基线 commit `2942629`（2026-12-26 随上游 main 重译）｜2026-12-12 译｜[索引与约定](INDEX.md)
 
 ![llama-swap header image](../docs/assets/hero5.webp)
 ![GitHub Downloads (all assets, all releases)](https://img.shields.io/github/downloads/mostlygeek/llama-swap/total)
@@ -42,12 +42,19 @@
   - `/completion` - 用于补全端点
   - `/models` - 列出可用模型，行为与 `v1/models` 相同
   - `/props` - 需要给出 `?model={model_id}` 查询参数。autoload 参数不受支持，会被忽略。
-- ✅ 经 [stable-diffusion.cpp 的服务器](https://github.com/leejet/stable-diffusion.cpp/tree/master/examples/server) 的 SDAPI
+- ✅ Stable Diffusion WebUI API（SDAPI）
   - `/sdapi/v1/txt2img`
   - `/sdapi/v1/img2img`
-  - `/sdapi/v1/loras` - 需要请求体中的 `model` 来取出正确的 lora
-  - `/sdcpp/v1/vid_gen` - 有视频任务在跑时模型不会被换出（[#1551](https://github.com/mostlygeek/llama-swap/issues/1551)）
-  - `/sdcpp/v1/capabilities` - 需要提供 `?model={model_id}` 查询参数
+  - `/sdapi/v1/loras?model={model_id}` - 列出所选模型的 LoRA
+- ✅ 原生 [stable-diffusion.cpp](https://github.com/leejet/stable-diffusion.cpp/tree/master/examples/server) API（SD.cpp）
+  - `POST /sdcpp/v1/img_gen` - 创建图像任务
+  - `POST /sdcpp/v1/vid_gen` - 创建视频任务（[#1551](https://github.com/mostlygeek/llama-swap/issues/1551)）
+  - `GET /sdcpp/v1/jobs/{id}` - 获取进度、预览与完成的结果
+  - `POST /sdcpp/v1/jobs/{id}/cancel` - 请求取消
+  - `GET /sdcpp/v1/capabilities?model={model_id}` - 获取支持的选项与默认值
+  - 创建任务时在 JSON 体里给出 `model`。任务运行期间 llama-swap 让模型保持加载。
+    在 Playground 里，于 Images 或 Videos 标签页选 **SD.cpp**，可配置
+    [设置与实时预览](docs/kb/guides/api-integration/v1-videos.md)。
 - ✅ [audio.cpp](https://github.com/0xShug0/audio.cpp) 支持的[额外端点](https://github.com/0xShug0/audio.cpp/blob/main/app/server/README.md#post-v1tasksrun)
   - `/audioapi/v1/tasks/run`
 - ✅ `/audiocpp/` - audio.cpp 的 UI 端点，由 `audiocpp_auto` 模型提供（[#1221](https://github.com/mostlygeek/llama-swap/issues/1221)）

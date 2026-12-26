@@ -7,7 +7,7 @@ config_keys: [models.*.cmd, models.*.checkEndpoint, models.*.ttl]
 updated: 2026-12-24
 ---
 
-> 译自 [docs/kb/guides/tools/fake-model.md](../../../../../docs/kb/guides/tools/fake-model.md)｜基线 commit `d23881a`（2026-12-24 随上游 main 重译）｜2026-12-12 译｜[索引与约定](../../../../INDEX.md)
+> 译自 [docs/kb/guides/tools/fake-model.md](../../../../../docs/kb/guides/tools/fake-model.md)｜基线 commit `2942629`（2026-12-26 随上游 main 重译）｜2026-12-12 译｜[索引与约定](../../../../INDEX.md)
 
 # 没有 GPU 也用 fake-model 测试 llama-swap
 
@@ -59,3 +59,5 @@ models:
 - 只有 `/health`、`/v1/chat/completions`、`/v1/videos` 与 `/sdcpp/v1/` 存在。其他一切都返回 404，所以经它的 embeddings、`/v1/models` 之类请求会失败。
 - 回复永远是同一段文本，`model` 字段永远是 `fake-model`，不管请求说什么。
 - `-listen` 必须与模型的 `proxy` 一致。在 `cmd` 里用 `${PORT}` 能让它们保持一致（见 `guides/model-runtime/writing-cmd`）。
+
+`/sdcpp/v1/img_gen` 模拟一个带进度的图像任务，返回 `batch_count` 张合成 PNG（1–8，默认 1）。

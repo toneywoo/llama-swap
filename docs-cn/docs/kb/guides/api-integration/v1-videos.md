@@ -7,7 +7,7 @@ config_keys: [models.*.async, models.*.async.wait, models.*.ttl, models.*.concur
 updated: 2026-12-24
 ---
 
-> 译自 [docs/kb/guides/api-integration/v1-videos.md](../../../../../docs/kb/guides/api-integration/v1-videos.md)｜基线 commit `d23881a`｜2026-12-24 译｜[索引与约定](../../../../INDEX.md)
+> 译自 [docs/kb/guides/api-integration/v1-videos.md](../../../../../docs/kb/guides/api-integration/v1-videos.md)｜基线 commit `2942629`（2026-12-26 随上游 main 重译）｜2026-12-24 译｜[索引与约定](../../../../INDEX.md)
 
 # 用 /v1/videos 与 sd-server 生成视频
 
@@ -78,6 +78,17 @@ models:
 `vae` 得到更清晰但更慢的。选 `webm` 或 `mp4` 作为格式，可以直接在浏览器里
 观看视频。
 
+## 用 sd-server 生成原生图像
+
+在 Images 标签页里选 `SD.cpp`，再选一个图像模型。打开 **Settings**、选 Load
+options 启动模型，就能看到它的默认值、采样器、格式与 LoRA。你也可以提供一张
+初始图像、一个掩码和参考图像。
+
+发送 `POST /sdcpp/v1/img_gen`，JSON 体如
+`{"model":"sd","prompt":"A lighthouse","preview":"proj"}`。把 `sd` 换成配置好
+的模型 ID。状态与取消路由和视频的相同。完成的任务把整批结果放在
+`result.images[].b64_json` 里返回。读取结果即释放模型。
+
 ## 模型被占有多久
 
 llama-swap 每 2 秒向服务器询问一次任务状态，所以客户端不需要保持连接。
@@ -115,10 +126,10 @@ llama-swap 每 2 秒向服务器询问一次任务状态，所以客户端不需
   超过它的 `ttl` 也一样。在 Activity 页释放它。
 - **创建任务时 429。** 未完成或未下载的任务太多，见上文。调高
   `concurrencyLimit`，或设一个更短的 `async.wait`。
-- **`video ... not found`。** 任务创建之后模型被停止了，任务因此丢失。手动
+- **`video ... not found` 或 `job ... not found`。** 任务创建之后模型被停止了，任务因此丢失。手动
   卸载、暂停模型、重载配置都不等任务。询问一个丢失的任务不会再次加载模型。
-- **换出打断任务。** 只有经 `/v1/videos` 与 `/sdcpp/v1/vid_gen` 创建的任务被
-  跟踪。经 `/upstream/<model>/...` 创建的不跟踪。
+- **换出打断任务。** 只有经 `/v1/videos`、`/sdcpp/v1/vid_gen` 与
+  `/sdcpp/v1/img_gen` 创建的任务被跟踪。经 `/upstream/<model>/...` 创建的不跟踪。
 - **`does not support peer models`。** 模型必须运行在这个 llama-swap 上。
 - **`GET /v1/videos` 返回 404。** 不支持列出任务。没有 `admin` 的 Tailcat
   客户端完全不能用视频 API。
