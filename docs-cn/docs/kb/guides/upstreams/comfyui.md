@@ -4,10 +4,10 @@ summary: 把一个模型命名为 comfyui_auto，用 /comfyui/，让 ComfyUI 的
 category: guides
 tags: [comfyui, image, websocket, upstream, swapping, ttl, docker]
 config_keys: [models.*.compat.ignoreWebsockets, models.*.concurrencyLimit, models.*.checkEndpoint, models.*.cmdStop, models.*.unloadTimeout, models.*.ttl, models.*.unlisted, upstream.ignorePaths]
-updated: 2026-09-21
+updated: 2026-12-28
 ---
 
-> 译自 [docs/kb/guides/upstreams/comfyui.md](../../../../../docs/kb/guides/upstreams/comfyui.md)｜基线 commit `a0fe8ed`｜2026-12-12 译｜[索引与约定](../../../../INDEX.md)
+> 译自 [docs/kb/guides/upstreams/comfyui.md](../../../../../docs/kb/guides/upstreams/comfyui.md)｜基线 commit `3543ad9`（2026-12-30 随上游 main 重译）｜2026-12-12 译｜[索引与约定](../../../../INDEX.md)
 
 # 用 /comfyui 端点跑 ComfyUI
 
@@ -60,7 +60,7 @@ models:
 | `compat.ignoreWebsockets` | 强制为 `true` | websocket 连接不启动也不排队模型，且不计入并发、在途请求、TTL 活动或切换决策 |
 | `concurrencyLimit` | 抬到至少 `999` | 按模型的默认是 10；一个打开的 ComfyUI 页签会产生许多并行的资产与 API 请求 |
 
-自己设 `ignoreWebsockets: false` 没有效果，低于 999 的 `concurrencyLimit` 会被抬上去。更高的会保留。
+自己设 `ignoreWebsockets: false` 没有效果。负的 `concurrencyLimit` 会在覆盖应用之前就让配置加载失败；`0`（默认值）与低于 999 的正值会被抬到 999，更高的值会保留。
 
 ## 什么不能启动模型
 
