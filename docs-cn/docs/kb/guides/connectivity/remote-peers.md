@@ -3,11 +3,11 @@ title: 路由到远程对等节点
 summary: 暴露另一台 llama-swap 主机或 API 提供商的模型，可手动列出，也可从对等节点的模型列表里发现。
 category: guides
 tags: [peers, remote, networking, discovery, catalog]
-config_keys: [peers, peers.*.proxy, peers.*.apiKey, peers.*.models, peers.*.catalog, peers.*.catalog.path, peers.*.catalog.refresh, peers.*.catalog.limit, peers.*.catalog.transitive]
+config_keys: [peers, peers.*.proxy, peers.*.apiKey, peers.*.models, peers.*.catalog, peers.*.catalog.path, peers.*.catalog.refresh, peers.*.catalog.limit, peers.*.catalog.transitive, peers.*.catalog.disabled]
 updated: 2026-11-21
 ---
 
-> 译自 [docs/kb/guides/connectivity/remote-peers.md](../../../../../docs/kb/guides/connectivity/remote-peers.md)｜基线 commit `d2439962c`（2026-12-17 随上游 main 重译）｜2026-12-12 译｜[索引与约定](../../../../INDEX.md)
+> 译自 [docs/kb/guides/connectivity/remote-peers.md](../../../../../docs/kb/guides/connectivity/remote-peers.md)｜基线 commit `3f2ad63`（2027-01-02 随上游 main 重译）｜2026-12-12 译｜[索引与约定](../../../../INDEX.md)
 
 # 路由到远程对等节点
 
@@ -44,7 +44,8 @@ peers:
 - 关键字与正则之间用空白分隔。如果正则包含 `: ` 或以 `[`、`*` 这类 YAML 符号开头，就给条目加引号，例如 `- "add ^qwen: "`。没有正则的规则是错误。
 - 普通模型 ID 永远不会被移除，且对等节点宕机时也可路由。
 - 每个对等节点都会在后台抓取自己的模型列表，即使 `models` 里只有普通 ID。列表含有对等节点的目录元数据（名字、描述、上下文长度、能力与 reasoning 等级）时，普通 ID 会收到这些元数据；只有 `add` 规则能添加其他模型。
-- 省略 `models` 会发现对等节点列出的全部模型，相当于 `add .*`。任何 `add` 或 `remove` 规则都会开启模型发现。
+- 设 `catalog.disabled: true` 可完全关掉抓取：不应用实时或缓存的目录，手动刷新也是空操作。只有普通模型 ID 被路由；`add`/`remove` 规则被忽略、不附任何元数据。要让它工作，需在 `models` 里列出全部所需的模型。
+- 省略 `models` 会发现对等节点列出的全部模型，相当于 `add .*`；除非设了 `catalog.disabled: true`，那时列表保持为空、普通 ID 必须显式列出。任何 `add` 或 `remove` 规则都会开启模型发现。
 - 对等节点的模型带着对等节点的名字、描述、上下文长度与能力出现在 `/v1/models` 里，且无需重启即更新。
 - 本身就是 llama-swap 的对等节点会列出它自己的对等节点的模型与别名。这些会被跳过，除非 `catalog.transitive: true`，这样互相对等的两台主机不会循环。
 

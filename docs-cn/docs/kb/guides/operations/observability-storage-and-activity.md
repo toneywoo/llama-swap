@@ -4,10 +4,10 @@ summary: 用日志、metrics、captures 与 Activity 视图诊断请求并保留
 category: guides
 tags: [operations, logs, metrics, activity, captures, stdout, http, realtime, websocket]
 config_keys: [logLevel, logToStdout, metricsMaxInMemory, captureBuffer, store.path, store.persistCaptures]
-updated: 2026-11-03
+updated: 2026-12-31
 ---
 
-> 译自 [docs/kb/guides/operations/observability-storage-and-activity.md](../../../../../docs/kb/guides/operations/observability-storage-and-activity.md)｜基线 commit `a0fe8ed`｜2026-12-12 译｜[索引与约定](../../../../INDEX.md)
+> 译自 [docs/kb/guides/operations/observability-storage-and-activity.md](../../../../../docs/kb/guides/operations/observability-storage-and-activity.md)｜基线 commit `3f2ad63`（2027-01-02 随上游 main 重译）｜2026-12-12 译｜[索引与约定](../../../../INDEX.md)
 
 # 可观测性、存储与 Activity
 
@@ -63,6 +63,45 @@ captures 住在自己的文件里，大块头不会拖慢 activity 日志。每�
 - 只移动或重命名两个文件之一会破坏这对。要么两个一起动，要么改 `store.path` 并把 `metrics_captures.db` 重命名成匹配的。
 - 单个 capture 大于 `captureBuffer` 时被跳过，并记一条警告。
 - 在极高的请求率下，同一小时里的两个请求可能抽到同一个 capture ID。第二个 capture 被跳过并警告；第一个绝不被覆盖。
+
+## 任务状态与结果
+
+`GET /api/metrics/activity` 返回的每一行带一个 `task`（如 `chat`、
+`image_generation` 或 `video_generation`）和一个 `task_status`：
+
+| 状态 | 含义 |
+| --- | --- |
+| `completed` | 任务给出了结果 |
+| `failed` | 服务器以错误应答或中途停止，或其任务失败。见 `error_msg` |
+| `cancelled` | 客户方挂断，或任务被取消 |
+| `interrupted` | 后台任务丢失，例如因为它的模型被卸载或 llama-swap 停止 |
+
+`task_results` 里有 token 计数表达不了的数值：
+
+| 任务 | 结果 |
+| --- | --- |
+| 图像 | `count`、`width`、`height`、`steps` |
+| 视频 | `width`、`height`、`seconds`、`steps`、`frames`、`fps` |
+| 嵌入 | `count`、`dimensions` |
+
+视频任务、以及经 `/sdcpp/v1/img_gen` 创建的图像任务，运行期间列在
+In-flight Requests 下，结束时得到它们的那一行。
+
+Activity 页有只显示一种模态的按钮：文本、图像、视频、音频或嵌入。图表与
+表列随它改变，例如改成每图像耗时与最常见的尺寸。"All" 有一张任务类型图，
+跨时间对比各模态。Table 页签里，"Group by modality" 给每种模态自己的表。
+
+API 接受同样的过滤，作为可重复的 `task` 参数：
+
+```
+GET /api/metrics/activity?task=image_generation&task=image_edit
+```
+
+会出的错：
+
+- **结果缺失。** 服务器没有报告它。只有 stable-diffusion.cpp 报告图像的
+  `steps`，图像尺寸只对 PNG、或响应点名尺寸时已知。流式图像没有结果。
+- **模态按钮缺失。** 所选模型在 Activity 日志里有多于一种模态时，它们才出现。
 
 ## Realtime 会话
 

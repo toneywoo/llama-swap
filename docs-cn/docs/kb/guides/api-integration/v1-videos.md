@@ -7,7 +7,7 @@ config_keys: [models.*.async, models.*.async.wait, models.*.ttl, models.*.concur
 updated: 2026-12-24
 ---
 
-> 译自 [docs/kb/guides/api-integration/v1-videos.md](../../../../../docs/kb/guides/api-integration/v1-videos.md)｜基线 commit `2942629`（2026-12-26 随上游 main 重译）｜2026-12-24 译｜[索引与约定](../../../../INDEX.md)
+> 译自 [docs/kb/guides/api-integration/v1-videos.md](../../../../../docs/kb/guides/api-integration/v1-videos.md)｜基线 commit `3f2ad63`（2027-01-02 随上游 main 重译）｜2026-12-24 译｜[索引与约定](../../../../INDEX.md)
 
 # 用 /v1/videos 与 sd-server 生成视频
 
@@ -118,6 +118,11 @@ llama-swap 每 2 秒向服务器询问一次任务状态，所以客户端不需
 做完。对一个已完成、等待下载的任务，取消按钮改为释放模型：如果有别的模型在
 等待，换出立即开始，视频可能丢失。
 
+任务结束后，Activity 表给每个任务加一行。它的耗时从创建请求算到生成结束，
+所以包含加载模型、但不包含等待下载。非 `sd-server` 的服务器不报精确时间，
+这让数值至多偏长 2 秒。该行的 `task_status` 与 `task_results` 在
+`guides/operations/observability-storage-and-activity` 里有说明。
+
 ## 会出的问题
 
 - **其他模型的请求挂住。** 它们排在任务后面。在 Activity 页取消它，或用
@@ -136,5 +141,6 @@ llama-swap 每 2 秒向服务器询问一次任务状态，所以客户端不需
 
 ## 相关
 
+- `guides/operations/observability-storage-and-activity`：Activity 表
 - `guides/routing/capacity-and-queues`：等待中的请求如何排队
 - `guides/tools/fake-model`：不用 GPU 试这个
