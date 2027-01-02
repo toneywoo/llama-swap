@@ -37,7 +37,7 @@ type peerMember struct {
 	upstream hint.Upstream
 	// refresh hands the peer's catalog loop a manual refresh. It holds at
 	// most one, the pending one, so sends never block. nil for peers
-	// without model discovery.
+	// without an enabled catalog.
 	refresh chan *catalogRefresh
 	// pending is the manual refresh waiting for or being served by the
 	// catalog loop; concurrent callers share it. Guarded by refreshMu.
@@ -178,7 +178,7 @@ func NewPeer(cfg config.Config, logger *logmon.Monitor) (*Peer, error) {
 			passthroughAuth: peer.EnablePassthroughAuth,
 			upstream:        hint.ForURL(peer.ProxyURL),
 		}
-		if peer.Catalog != nil {
+		if peer.Catalog != nil && !peer.CatalogDisabled() {
 			pp.refresh = make(chan *catalogRefresh, 1)
 		}
 		members = append(members, pp)
@@ -347,11 +347,10 @@ func (r *Peer) ServeHTTP(w http.ResponseWriter, req *http.Request) {
 	// disconnect apart from a server-side cancel. AfterFunc links the unrelated
 	// shutdown context in without a goroutine leak.
 	ctx, cancel := context.WithCancel(req.Context())
+	defer cancel()
 	stopShutdown := context.AfterFunc(r.shutdownCtx, cancel)
+	defer stopShutdown()
 	req = req.WithContext(ctx)
 
 	pp.reverseProxy.ServeHTTP(w, req)
-
-	stopShutdown()
-	cancel()
 }
